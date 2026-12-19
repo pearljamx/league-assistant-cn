@@ -57,6 +57,7 @@ try {
   const firstPage = await page
     .locator("#sidebar [aria-current=page]")
     .getAttribute("aria-label");
+  assert.equal(firstPage, "首页", "隔离配置未启动到新版首页");
   await page.getByRole("button", { name: "首页", exact: true }).click();
   await page.locator(".home-view").waitFor();
   const iconReady = await page
@@ -74,6 +75,12 @@ try {
     const saved = await page.evaluate(() => window.assistant.getSettings());
     assert.equal(saved.data?.appearance, name);
   }
+  await page.getByRole("button", { name: "关于", exact: true }).click();
+  const about = await page.locator(".about-brand strong small").innerText();
+  const update = await page.evaluate(() => window.assistant.getUpdateState());
+  assert.equal(about.trim(), `v${version}`, "关于页版本与构建版本不符");
+  assert.equal(update.data?.current, version, "更新器版本与构建版本不符");
+  assert.equal(update.data?.installable, false, "便携版不能静默安装更新");
   await page.getByRole("button", { name: "关闭设置" }).click();
   let connection;
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -92,6 +99,8 @@ try {
   );
   const displays = await page.evaluate(() => window.assistant.getDisplays());
   const status = {
+    version: update.data.current,
+    installable: update.data.installable,
     firstPage,
     appearanceSwitch: true,
     iconReady,

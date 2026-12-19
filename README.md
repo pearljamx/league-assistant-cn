@@ -2,6 +2,13 @@
 
 由 PEARLJAM（pearljamx）制作，面向 Windows 10/11 x64 和英雄联盟国服的独立桌面工作台（原名「英雄联盟助手」）。使用 Electron、Vue 3、TypeScript；海克斯三选一在本机用 RapidOCR 识别。
 
+[下载 Windows 版](https://github.com/pearljamx/league-assistant-cn/releases) · [浅色首页](docs/screenshots/home-light.png) · [深色首页](docs/screenshots/home-dark.png)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png">
+  <img src="docs/screenshots/home-light.png" alt="PEARLJAM HEX 首页，包含客户端状态、快捷控制和常用设置" width="920">
+</picture>
+
 ## 首页与外观
 
 启动后先显示首页。未连接时可浏览英雄数据，连接后可打开个人战绩，进入选人或对局后可切到实时对局。快捷开关与原功能共用设置。
