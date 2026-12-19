@@ -189,13 +189,15 @@ const fixturePlayers = () => [
 ];
 /** 十人实时布局场景（FIXTURE_LIVE_FULL=1）：纯合成数据，只用于检查版面。 */
 const liveFull = process.env.FIXTURE_LIVE_FULL === "1";
+const liveCalls = [];
+let lookupDelay = 0;
 const fullIds = Array.from({ length: 10 }, (_, index) =>
   index === 0 ? "fixture-player" : "fixture-full-" + index,
 );
 const fullLivePlayers = () =>
   fullIds.map((puuid, index) => ({
     key: "live:" + index,
-    puuid: index === 7 ? null : puuid,
+    puuid: [3, 7, 9].includes(index) ? null : puuid,
     riotId: index === 7 ? null : `合成玩家名字较长${index}#${1000 + index}`,
     championId: [202, 22, 99][index % 3],
     teamId: index < 5 ? 100 : 200,
@@ -265,7 +267,7 @@ const api = {
     emit("settings", settings);
     if (
       Object.keys(patch).every((key) =>
-        ["hexSource", "closeAction"].includes(key),
+        ["hexSource", "closeAction", "appearance"].includes(key),
       )
     )
       return ok(settings);
@@ -287,7 +289,12 @@ const api = {
       version: "fixture",
     }),
   getSelection: () =>
-    ok({ members: [], bench: [], localCellId: null, championId: 202 }),
+    ok({
+      members: [],
+      bench: liveFull && state.phase === "ChampSelect" ? [22, 99] : [],
+      localCellId: null,
+      championId: 202,
+    }),
   getOverview: (query) =>
     ok({
       source: source(query.band),
@@ -376,15 +383,23 @@ const api = {
     });
   },
   getHistory: async (puuid) => {
-    if (liveFull)
+    if (liveFull) {
+      liveCalls.push("history:" + puuid);
+      if (puuid === fullIds[4])
+        return {
+          ok: false,
+          code: "HISTORY_FORBIDDEN",
+          error: "当前账号无权查看这位玩家的战绩。",
+        };
       return ok({
-        matches: fullHistory(puuid),
+        matches: puuid === fullIds[5] ? [] : fullHistory(puuid),
         nextIndex: 20,
         hasMore: false,
-        source: "sgp",
+        source: puuid === fullIds[6] ? "cache" : "sgp",
         warning: null,
         fetchedAt: "2026-10-29T00:00:00Z",
       });
+    }
     const delay = historyDelay;
     historyDelay = 0;
     const result = {
@@ -399,15 +414,29 @@ const api = {
     return ok(result);
   },
   getMatch: () => ok(fixtureMatch()),
-  findSummoner: (name) =>
-    ok({
-      puuid: name.startsWith("测试队友") ? "fixture-peer" : "fixture-opponent",
+  findSummoner: async (name) => {
+    const index = liveFull
+      ? fullLivePlayers().findIndex((p) => p.riotId === name)
+      : -1;
+    if (liveFull) {
+      liveCalls.push("lookup:" + name);
+      if (lookupDelay)
+        await new Promise((resolve) => setTimeout(resolve, lookupDelay));
+    }
+    return ok({
+      puuid:
+        index >= 0
+          ? fullIds[index]
+          : name.startsWith("测试队友")
+            ? "fixture-peer"
+            : "fixture-opponent",
       summonerId: 2,
       gameName: name.split("#")[0],
-      tagLine: name.split("#")[1] || "TEST",
+      tagLine: index === 9 ? "different" : name.split("#")[1] || "TEST",
       level: 88,
       iconId: 0,
-    }),
+    });
+  },
   getRanked: () =>
     ok([
       {
@@ -421,30 +450,36 @@ const api = {
     ]),
   getLiveGame: () =>
     ok({
-      status: state.phase === "InProgress" ? "live" : "idle",
+      status:
+        state.phase === "InProgress"
+          ? "live"
+          : liveFull && state.phase === "ChampSelect"
+            ? "selection"
+            : "idle",
       mode: state.mode,
       phase: state.phase,
       gameTime: state.phase === "InProgress" ? 600 : null,
       message: "隔离实时对局数据",
       updatedAt: "",
-      players: liveFull
-        ? fullLivePlayers()
-        : state.phase === "InProgress"
-          ? fixturePlayers().map((player, index) => ({
-              key: String(index),
-              puuid: index === 2 ? null : player.puuid,
-              riotId: index === 2 ? null : player.name,
-              championId: player.championId,
-              teamId: player.teamId,
-              kills: player.kills,
-              deaths: player.deaths,
-              assists: player.assists,
-              level: 10,
-              items: player.items,
-              isSelf: index === 0,
-              identityHidden: index === 2,
-            }))
-          : [],
+      players:
+        liveFull && ["InProgress", "ChampSelect"].includes(state.phase)
+          ? fullLivePlayers().slice(0, state.phase === "ChampSelect" ? 5 : 10)
+          : state.phase === "InProgress"
+            ? fixturePlayers().map((player, index) => ({
+                key: String(index),
+                puuid: index === 2 ? null : player.puuid,
+                riotId: index === 2 ? null : player.name,
+                championId: player.championId,
+                teamId: player.teamId,
+                kills: player.kills,
+                deaths: player.deaths,
+                assists: player.assists,
+                level: 10,
+                items: player.items,
+                isSelf: index === 0,
+                identityHidden: index === 2,
+              }))
+            : [],
     }),
   applyRunes: (championId, query, index, expectedPerks) => {
     runeCalls.push({ championId, query, index, perks: expectedPerks });
@@ -473,6 +508,35 @@ const api = {
     return ok(undefined);
   },
   getEncounters: (puuid) => {
+    if (liveFull && puuid === fullIds[4]) {
+      const game = {
+        matchId: "shared-1",
+        date: "2026-10-27T00:00:00Z",
+        queueId: 2400,
+        mode: "KIWI",
+        sameTeam: false,
+        win: true,
+        myChampionId: 202,
+        theirChampionId: 22,
+      };
+      return ok({
+        puuid,
+        name: "同局玩家",
+        total: 2,
+        games: [
+          {
+            ...game,
+            theirScore: { win: false, kills: 7, deaths: 1, assists: 17 },
+          },
+          {
+            ...game,
+            sameTeam: true,
+            matchId: "old",
+            date: "2026-10-21T00:00:00Z",
+          },
+        ],
+      });
+    }
     const match = fixtureMatch();
     const self = match.players.find(
       (player) => player.puuid === state.summoner?.puuid,
@@ -578,7 +642,10 @@ const api = {
   // 隔离测试数据：英雄 202 / 22 的合成平衡调整，不代表真实数值。
   getAramBalance: () =>
     ok({
-      champions: { 202: { dmg_dealt: 0.95, dmg_taken: 1.05 }, 22: { dmg_dealt: 1.05 } },
+      champions: {
+        202: { dmg_dealt: 0.95, dmg_taken: 1.05 },
+        22: { dmg_dealt: 1.05 },
+      },
       source: "隔离测试数据",
       license: "test",
       fetchedAt: null,
@@ -586,9 +653,9 @@ const api = {
     }),
   getUpdateState: () =>
     ok({
-      status: "available",
+      status: process.env.FIXTURE_NO_UPDATE === "1" ? "idle" : "available",
       current: "0.3.0",
-      latest: "9.9.9",
+      latest: process.env.FIXTURE_NO_UPDATE === "1" ? null : "9.9.9",
       publishedAt: null,
       notes: null,
       pageUrl: "https://github.com/pearljamx/league-assistant-cn/releases",
@@ -623,6 +690,10 @@ if (companionMode)
   });
 contextBridge.exposeInMainWorld("assistant", api);
 contextBridge.exposeInMainWorld("rendererFixture", {
+  liveCalls: () => liveCalls,
+  delayLookup: (milliseconds) => {
+    lookupDelay = milliseconds;
+  },
   runeCalls: () => runeCalls,
   toolCalls: () => toolCalls,
   recognition: (patch) => {

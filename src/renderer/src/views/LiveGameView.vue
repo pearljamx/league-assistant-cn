@@ -18,11 +18,11 @@ import {
 import { api, unwrap } from "../api";
 import {
   browseHero,
+  encounterRevision,
   champions,
   catalog,
   notify,
   openPlayer,
-  openRiotId,
   settings,
   state,
 } from "../store";
@@ -40,10 +40,15 @@ import {
   streakOf,
   type RecentGame,
 } from "../../../shared/live-tags";
+import {
+  completeRiotId,
+  publicPuuid,
+  verifiedPuuid,
+} from "../../../shared/public-identity";
 import ChampionIcon from "../components/ChampionIcon.vue";
 import type {
   EncounterSummary,
-  HeroStat,
+  Overview,
   LiveGame,
   LivePlayer,
   Match,
@@ -71,15 +76,30 @@ interface RecentRecord {
   history: RecentGame[];
   rows: RecentRow[];
   error: string | null;
+  source: string;
+  detail: string;
 }
 const live = ref<LiveGame | null>(null);
+// 按完整公开 Riot ID 缓存单个阶段的查找结果。空值代表校验失败。
+const resolvedIds = ref(new Map<string, string | null>());
+const roster = computed(() =>
+  (live.value?.players ?? []).map((player) => {
+    if (player.identityHidden) return { ...player, puuid: null, riotId: null };
+    const id = completeRiotId(player.riotId);
+    const puuid =
+      publicPuuid(player.puuid) ??
+      (id ? resolvedIds.value.get(id) : null) ??
+      null;
+    return { ...player, riotId: id, puuid, identityHidden: !puuid && !id };
+  }),
+);
 const selection = ref<Selection>({
   members: [],
   bench: [],
   localCellId: null,
   championId: null,
 });
-const heroStats = ref<HeroStat[]>([]);
+const overview = ref<Overview | null>(null);
 const recent = ref<Record<string, RecentRecord>>({});
 const loading = ref<Record<string, boolean>>({});
 /** 段位：null 表示读取失败，与“未定级”（空数组）区分。 */
@@ -91,15 +111,21 @@ const error = ref("");
 const busy = ref(false);
 let liveEpoch = 0,
   teamEpoch = 0,
-  statEpoch = 0;
+  statEpoch = 0,
+  selectionEpoch = 0,
+  encounterVersion = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 let unsubscribe = () => {};
 let active = true;
+watch(encounterRevision, () => {
+  encounterVersion++;
+  encounters.value = {};
+});
 
 const context = () =>
-  `${state.value.status}:${state.value.platform}:${state.value.summoner?.puuid}`;
+  `${state.value.status}:${state.value.region}:${state.value.platform}:${state.value.summoner?.puuid}:${state.value.phase}:${state.value.mode}`;
 const teams = computed(() => {
-  const players = live.value?.players ?? [];
+  const players = roster.value;
   const self = players.find((player) => player.isSelf);
   const ids = [...new Set(players.map((player) => player.teamId))].sort(
     (a, b) =>
@@ -114,7 +140,7 @@ const teams = computed(() => {
 /** 每支队伍内的预组队编号：近期至少两局同队的公开玩家归为一组。 */
 const premade = computed(() =>
   premadeGroups(
-    live.value?.players ?? [],
+    roster.value,
     Object.fromEntries(
       Object.entries(recent.value).map(([id, record]) => [id, record.history]),
     ),
@@ -235,10 +261,57 @@ const nameOf = (player: LivePlayer) => {
   return { name, tag };
 };
 const isPublic = (player: LivePlayer) =>
-  !player.identityHidden &&
-  Boolean(player.puuid || player.riotId?.includes("#"));
+  !player.identityHidden && Boolean(player.puuid);
+const lookupPending = (player: LivePlayer) =>
+  !!player.riotId && !resolvedIds.value.has(player.riotId);
+const sharedGames = (player: LivePlayer) => {
+  const record = recordOf(player);
+  if (!record || record.rows.length || !player.puuid || player.isSelf)
+    return [];
+  return encounters.value[player.puuid]?.games ?? [];
+};
+function historyLabel(player: LivePlayer, short = false) {
+  if (player.identityHidden) return short ? "身份隐藏" : "身份隐藏，不查询战绩";
+  if (!player.puuid)
+    return lookupPending(player) ? "正在核对资料" : "资料暂不可用";
+  const record = recordOf(player);
+  if (!record) return short ? "正在读取" : "正在读取战绩…";
+  if (record.error) return record.error;
+  if (!record.rows.length) return "暂无公开对局";
+  return record.games ? record.games + " 场同模式" : "暂无同模式";
+}
 const heroStat = (id: number) =>
-  heroStats.value.find((stat) => stat.championId === id);
+  overview.value?.heroes.find((stat) => stat.championId === id);
+function heroSource(id: number) {
+  const data = overview.value,
+    row = heroStat(id);
+  if (!data || !row) return "暂无该英雄的统计数据";
+  const src = data.source;
+  const tiers: Record<number, string> = {
+    255: "全部段位",
+    26: "翡翠及以上",
+    27: "钻石及以上",
+    28: "大师及以上",
+  };
+  const group = src.band
+    ? data.bands.find((item) => item.id === src.band)?.name || src.band
+    : src.mode === "rift"
+      ? tiers[settings.value.tier]
+      : "全部样本";
+  return [
+    src.name,
+    modeName(src.mode),
+    group,
+    src.patch,
+    src.date?.slice(0, 10) || "日期未提供",
+    row.games == null
+      ? "场次未提供"
+      : row.games.toLocaleString("zh-CN") + " 场",
+    src.stale ? "缓存数据" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 const positionOf = (player: LivePlayer) => {
   const cell = Number(player.key.split(":")[2]);
   if (!player.key.startsWith("selection:100:")) return "";
@@ -264,6 +337,31 @@ const sameMode = (match: Match) =>
       ? match.mode === "ARAM"
       : ["CLASSIC", "SWIFTPLAY"].includes(match.mode);
 
+function loadPlayer(player: LivePlayer) {
+  void loadRecent(player);
+  void loadRank(player);
+  void loadMarks(player);
+}
+
+/** 公开了完整 ID 但没有 PUUID 时，用现有查询并校验返回的名字和标签。 */
+const lookups = new Set<string>();
+async function resolvePlayer(id: string) {
+  if (resolvedIds.value.has(id) || lookups.has(id)) return;
+  const epoch = teamEpoch,
+    current = context();
+  lookups.add(id);
+  const found = await api.findSummoner(id).catch(() => null);
+  if (epoch !== teamEpoch || current !== context()) return;
+  lookups.delete(id);
+  const player = roster.value.find(
+    (row) => row.riotId === id && !row.puuid && !row.identityHidden,
+  );
+  if (!player) return;
+  const puuid = verifiedPuuid(id, found?.ok ? found.data : null);
+  resolvedIds.value.set(id, puuid);
+  if (puuid) loadPlayer({ ...player, puuid });
+}
+
 async function loadLive() {
   if (busy.value) return;
   const epoch = ++liveEpoch,
@@ -274,10 +372,9 @@ async function loadLive() {
     const result = await unwrap(api.getLiveGame());
     if (epoch !== liveEpoch || current !== context()) return;
     live.value = result;
-    for (const player of result.players) {
-      void loadRecent(player);
-      void loadRank(player);
-      void loadMarks(player);
+    for (const player of roster.value) {
+      if (player.puuid) loadPlayer(player);
+      else if (player.riotId) void resolvePlayer(player.riotId);
     }
   } catch (reason) {
     if (epoch === liveEpoch && current === context()) {
@@ -298,13 +395,21 @@ async function loadSelection() {
     };
     return;
   }
-  const result = await api.getSelection();
-  if (result.ok && result.data && state.value.phase === "ChampSelect")
+  const epoch = ++selectionEpoch,
+    current = context();
+  const result = await api.getSelection().catch(() => null);
+  if (
+    epoch === selectionEpoch &&
+    current === context() &&
+    result?.ok &&
+    result.data &&
+    state.value.phase === "ChampSelect"
+  )
     selection.value = result.data;
 }
 async function loadHeroStats() {
   const epoch = ++statEpoch;
-  heroStats.value = [];
+  overview.value = null;
   if (state.value.status !== "connected") return;
   const result = await api
     .getOverview({
@@ -315,7 +420,7 @@ async function loadHeroStats() {
     })
     .catch(() => null);
   if (epoch === statEpoch && result?.ok && result.data)
-    heroStats.value = result.data.heroes;
+    overview.value = result.data;
 }
 /** 只按公开 PUUID 读取近期同模式战绩；隐藏身份不查询、不推断。 */
 async function loadRecent(player: LivePlayer) {
@@ -331,14 +436,38 @@ async function loadRecent(player: LivePlayer) {
     current = context();
   loading.value[puuid] = true;
   try {
-    const page = await unwrap(api.getHistory(puuid, 0));
+    const response = await api.getHistory(puuid, 0);
     if (epoch !== teamEpoch || current !== context()) return;
+    if (!response.ok || !response.data) {
+      recent.value[puuid] = {
+        games: 0,
+        wins: 0,
+        history: [],
+        rows: [],
+        source: "",
+        error:
+          response.code === "HISTORY_FORBIDDEN"
+            ? "无权查看战绩"
+            : response.code === "HISTORY_AUTH_REQUIRED"
+              ? "战绩认证失效"
+              : "战绩暂不可用",
+        detail: response.error ?? "战绩读取失败",
+      };
+      return;
+    }
+    const page = response.data;
+    if (player.isSelf && puuid === state.value.summoner?.puuid) {
+      // 本人首页刚写入的同局记录也要能在本次实时列表中看到。
+      encounterVersion++;
+      for (const other of roster.value)
+        if (!other.isSelf && other.puuid) void loadEncounters(other.puuid);
+    }
     const history: RecentGame[] = [];
     const rows: RecentRow[] = [];
     for (const match of page.matches) {
       if (match.private || match.remake || match.duration < 240) continue;
       const self = match.players.find((item) => item.puuid === puuid);
-      if (!self) continue;
+      if (!self || self.scoreIncomplete) continue;
       history.push({
         matchId: match.id,
         teamId: self.teamId,
@@ -364,6 +493,10 @@ async function loadRecent(player: LivePlayer) {
       history,
       rows,
       error: null,
+      source: { sgp: "大区服务", lcu: "客户端", cache: "本机缓存" }[
+        page.source
+      ],
+      detail: [date(page.fetchedAt), page.warning].filter(Boolean).join(" · "),
     };
   } catch (reason) {
     if (epoch === teamEpoch && current === context())
@@ -372,10 +505,13 @@ async function loadRecent(player: LivePlayer) {
         wins: 0,
         history: [],
         rows: [],
-        error: (reason as Error).message,
+        error: "战绩暂不可用",
+        source: "",
+        detail: (reason as Error).message,
       };
   } finally {
-    loading.value[puuid] = false;
+    if (epoch === teamEpoch && current === context())
+      loading.value[puuid] = false;
   }
 }
 /** 读取段位；失败记为 null，不当作未定级。 */
@@ -396,16 +532,28 @@ async function loadMarks(player: LivePlayer) {
   const epoch = teamEpoch,
     current = context();
   notes.value[puuid] = null;
-  const [note, met] = await Promise.all([
-    api.getPlayerNote(puuid).catch(() => null),
-    player.isSelf ? null : api.getEncounters(puuid).catch(() => null),
-  ]);
+  if (!player.isSelf) void loadEncounters(puuid);
+  const note = await api.getPlayerNote(puuid).catch(() => null);
   if (epoch !== teamEpoch || current !== context()) return;
   if (note?.ok) notes.value[puuid] = note.data ?? null;
-  if (met?.ok) encounters.value[puuid] = met.data ?? null;
+}
+async function loadEncounters(puuid: string) {
+  const version = encounterVersion,
+    epoch = teamEpoch,
+    current = context();
+  const met = await api.getEncounters(puuid).catch(() => null);
+  if (
+    epoch !== teamEpoch ||
+    current !== context() ||
+    version !== encounterVersion
+  )
+    return;
+  if (met?.ok && met.data?.puuid === puuid) encounters.value[puuid] = met.data;
 }
 function resetTeam() {
   teamEpoch++;
+  resolvedIds.value.clear();
+  lookups.clear();
   recent.value = {};
   loading.value = {};
   ranked.value = {};
@@ -431,6 +579,8 @@ async function teamStats(action: "send" | "copy") {
   }
 }
 function refresh() {
+  liveEpoch++;
+  busy.value = false;
   resetTeam();
   void loadLive();
   void loadSelection();
@@ -443,36 +593,46 @@ function viewPlayer(player: LivePlayer) {
       name: player.riotId || "公开玩家",
       level: null,
     });
-  else if (player.riotId)
-    void openRiotId(player.riotId).catch((reason) =>
-      notify((reason as Error).message),
-    );
 }
-watch(
-  () => [state.value.summoner?.puuid, state.value.platform, state.value.status],
-  () => {
+watch([() => settings.value.band, () => settings.value.tier], () => {
+  if (active) void loadHeroStats();
+});
+watch(context, () => {
+  live.value = null;
+  selectionEpoch++;
+  selection.value = {
+    members: [],
+    bench: [],
+    localCellId: null,
+    championId: null,
+  };
+  if (active) {
+    void loadHeroStats();
+    refresh();
+  } else {
     liveEpoch++;
-    live.value = null;
+    statEpoch++;
     busy.value = false;
     resetTeam();
-    void loadHeroStats();
-    void loadLive();
-  },
-);
+  }
+});
 watch(
-  () => `${state.value.phase}:${state.value.mode}:${state.value.championId}`,
-  (next, previous) => {
+  () => state.value.championId,
+  () => {
+    if (!active) return;
     liveEpoch++;
     busy.value = false;
-    if (next.split(":")[0] !== previous?.split(":")[0]) resetTeam();
-    if (next.split(":")[1] !== previous?.split(":")[1]) void loadHeroStats();
     void loadLive();
-    void loadSelection();
   },
 );
 onMounted(() => {
   unsubscribe = api.onSelection((value) => {
-    if (state.value.phase === "ChampSelect") selection.value = value;
+    if (state.value.phase !== "ChampSelect") return;
+    selectionEpoch++;
+    selection.value = value;
+    liveEpoch++;
+    busy.value = false;
+    if (active) void loadLive();
   });
   void loadHeroStats();
   void loadLive();
@@ -484,12 +644,17 @@ onMounted(() => {
   }, 5000);
 });
 onActivated(() => {
+  if (active) return;
   active = true;
+  void loadHeroStats();
   void loadLive();
+  void loadSelection();
 });
 onDeactivated(() => (active = false));
 onUnmounted(() => {
   clearInterval(timer);
+  selectionEpoch++;
+  statEpoch++;
   unsubscribe();
   liveEpoch++;
   teamEpoch++;
@@ -601,7 +766,9 @@ defineExpose({ refresh });
               :aria-label="
                 isPublic(player)
                   ? '查看实时玩家 ' + (player.riotId || '公开玩家')
-                  : '身份隐藏，无法查询'
+                  : player.identityHidden
+                    ? '身份隐藏，无法查询'
+                    : historyLabel(player)
               "
               @click="viewPlayer(player)"
             >
@@ -628,7 +795,9 @@ defineExpose({ refresh });
                 <span class="live-rank">{{
                   player.identityHidden
                     ? "不查询"
-                    : rankOf(player) || "正在读取段位"
+                    : !player.puuid
+                      ? historyLabel(player)
+                      : rankOf(player) || "正在读取段位"
                 }}</span>
               </span>
             </button>
@@ -637,8 +806,11 @@ defineExpose({ refresh });
                 champions.get(player.championId)?.name || "尚未选择英雄"
               }}</span>
               <i v-if="positionOf(player)">{{ positionOf(player) }}</i>
-              <span class="live-hero-rate"
-                >英雄胜率 {{ percent(heroStat(player.championId)?.winRate) }}</span
+              <span
+                class="live-hero-rate"
+                :title="heroSource(player.championId)"
+                >英雄胜率
+                {{ percent(heroStat(player.championId)?.winRate) }}</span
               >
             </div>
             <div class="live-stats">
@@ -654,14 +826,8 @@ defineExpose({ refresh });
                     percent(recordOf(player)!.wins / recordOf(player)!.games)
                   }}</b
                 ><b v-else>—</b>
-                <small>{{
-                  !player.puuid
-                    ? "身份隐藏"
-                    : recordOf(player)?.error
-                      ? "战绩暂不可用"
-                      : recordOf(player)
-                        ? recordOf(player)!.games + " 场同模式"
-                        : "正在读取"
+                <small :title="recordOf(player)?.detail">{{
+                  historyLabel(player, true)
                 }}</small>
               </span>
               <span>
@@ -710,7 +876,74 @@ defineExpose({ refresh });
                 <ChampionIcon :champion="champions.get(item.id)" :size="20" />
               </span>
             </div>
-            <div class="live-matches" tabindex="0" aria-label="近期战绩">
+            <div
+              v-if="recordOf(player)?.rows.length"
+              class="live-source"
+              :title="recordOf(player)?.detail"
+            >
+              <span>近期 {{ recordOf(player)?.rows.length }} 场</span>
+              <span>{{ recordOf(player)?.source }}</span>
+            </div>
+            <div
+              v-else-if="sharedGames(player).length"
+              class="live-source local"
+              title="只列出你的战绩中已记录的共同对局，不参与近期战绩统计"
+            >
+              <span>与你同局</span
+              ><span>本机 {{ sharedGames(player).length }} 场</span>
+            </div>
+            <div
+              class="live-matches"
+              tabindex="0"
+              :aria-label="sharedGames(player).length ? '与你同局' : '近期战绩'"
+            >
+              <div
+                v-for="row in sharedGames(player)"
+                :key="row.matchId"
+                :class="[
+                  'live-match',
+                  'shared-match',
+                  row.theirScore ? (row.theirScore.win ? 'win' : 'loss') : '',
+                ]"
+                :title="
+                  [
+                    date(row.date),
+                    matchMode(row),
+                    row.sameTeam ? '队友' : '对手',
+                    row.theirScore
+                      ? row.theirScore.win
+                        ? '该玩家获胜'
+                        : '该玩家落败'
+                      : '旧记录未包含该玩家的比分',
+                  ].join(' · ')
+                "
+              >
+                <ChampionIcon
+                  :champion="champions.get(row.theirChampionId)"
+                  :size="24"
+                />
+                <span class="live-match-info">
+                  <b
+                    >{{ row.sameTeam ? "队友" : "对手" }} ·
+                    {{ matchMode(row) }}</b
+                  >
+                  <small
+                    >{{ date(row.date) }}
+                    <i v-if="row.theirScore">{{
+                      row.theirScore.win ? "胜" : "负"
+                    }}</i></small
+                  >
+                </span>
+                <span class="live-match-kda">{{
+                  row.theirScore
+                    ? [
+                        row.theirScore.kills,
+                        row.theirScore.deaths,
+                        row.theirScore.assists,
+                      ].join("/")
+                    : "—"
+                }}</span>
+              </div>
               <div
                 v-for="row in recordOf(player)?.rows ?? []"
                 :key="row.id"
@@ -731,18 +964,13 @@ defineExpose({ refresh });
                 >
               </div>
               <p
-                v-if="!recordOf(player)?.rows.length"
+                v-if="
+                  !recordOf(player)?.rows.length && !sharedGames(player).length
+                "
                 class="live-matches-empty"
+                :title="recordOf(player)?.detail"
               >
-                {{
-                  !player.puuid
-                    ? "身份隐藏，不查询战绩"
-                    : recordOf(player)?.error
-                      ? "战绩暂不可用"
-                      : recordOf(player)
-                        ? "暂无公开对局"
-                        : "正在读取战绩…"
-                }}
+                {{ historyLabel(player) }}
               </p>
             </div>
           </article>
@@ -756,7 +984,9 @@ defineExpose({ refresh });
         :key="id"
         class="live-bench-item"
         :aria-label="'查看备选英雄 ' + (champions.get(id)?.name || id)"
-        :title="champions.get(id)?.name || String(id)"
+        :title="
+          (champions.get(id)?.name || String(id)) + ' · ' + heroSource(id)
+        "
         @click="browseHero(id, true)"
       >
         <ChampionIcon :champion="champions.get(id)" :size="28" />

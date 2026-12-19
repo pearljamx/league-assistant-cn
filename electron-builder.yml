@@ -8,6 +8,7 @@ files:
   - LICENSE
   - THIRD_PARTY_NOTICES.md
   - resources/icon.png
+  - resources/tray.png
 asarUnpack:
   - node_modules/koffi/**/*
   - node_modules/@koromix/**/*

@@ -1,0 +1,93 @@
+.overlay-shell {
+  margin: 0;
+  background: #101528f2;
+  border: 1px solid #aebfff45;
+  border-radius: 18px;
+  padding: 17px 17px 13px;
+  box-shadow: 0 6px 20px #0003;
+  min-height: 260px;
+}
+.overlay-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--hover);
+  padding-bottom: 13px;
+  margin-bottom: 12px;
+  color: var(--accent);
+}
+.overlay-heading strong {
+  font-size: 13px;
+}
+.overlay-heading > span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.overlay-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.overlay-card {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 11px 9px;
+  border-radius: 10px;
+  background: #ffffff0a;
+  border: 1px solid var(--hover);
+}
+.overlay-card.best {
+  background: #216fef30;
+  border-color: #799cff8a;
+}
+.rank-number {
+  font: 12px var(--font);
+  color: var(--muted);
+}
+.overlay-card strong {
+  font-size: 12px;
+}
+.overlay-card small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.overlay-card > b {
+  font: 16px var(--font);
+  color: var(--green);
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.overlay-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 14px;
+}
+body:has(.overlay-shell),
+body:has(.overlay-cover) {
+  background: transparent;
+}
+.overlay-shell .muted {
+  font-size: 12px;
+  padding: 17px 0;
+}
+/* 悬浮窗评级与刷新提示 */
+.overlay-card > b .grade {
+  font-style: normal;
+}
+.overlay-refresh {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: #ffdbb2;
+  background: #ffbc651f;
+  border: 1px solid #ffbc6540;
+}

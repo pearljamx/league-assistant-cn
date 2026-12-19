@@ -3,8 +3,40 @@ import { expect, it, vi } from "vitest";
 import type { Client } from "../src/main/client";
 import { initialState } from "../src/main/client";
 import { LiveGameProvider } from "../src/main/providers/live-game";
+import { verifiedPuuid } from "../src/shared/public-identity";
 import { jsonRequest } from "../src/main/http";
 vi.mock("../src/main/http", () => ({ jsonRequest: vi.fn() }));
+it("同名不同标签、无标签及占位 ID 都不能用于战绩或复制，字母大小写可不同", () => {
+  const info = { gameName: "Example", tagLine: "Abc", puuid: "valid-player" };
+  expect(verifiedPuuid("example#ABC", info)).toBe("valid-player");
+  expect(verifiedPuuid("Example#222", info)).toBeNull();
+  expect(verifiedPuuid("Example", info)).toBeNull();
+  expect(
+    verifiedPuuid("Example#Abc", { ...info, puuid: "000-000" }),
+  ).toBeNull();
+});
+it("只按完整公开 ID 核对标签的两种拼写，排除同名异标签与占位 ID", async () => {
+  const { provider } = setup();
+  vi.mocked(jsonRequest).mockResolvedValue({
+    gameData: { gameTime: 120 },
+    allPlayers: [
+      { riotIdGameName: "自己", riotIdTagline: "1", team: "ORDER" },
+      { gameName: "同名", tagline: "22", team: "ORDER" },
+      { gameName: "同名", tagline: " ", puuid: "000-000", team: "CHAOS" },
+      { riotId: "同名#1#2", puuid: "__proto__", team: "CHAOS" },
+    ],
+  });
+  const { players } = await provider.get();
+  expect(players[0]).toMatchObject({ isSelf: true, puuid: "self" });
+  expect(players[1]).toMatchObject({
+    riotId: "同名#22",
+    identityHidden: false,
+    puuid: null,
+  });
+  expect(
+    players.slice(2).every((p) => p.identityHidden && !p.riotId && !p.puuid),
+  ).toBe(true);
+});
 
 function setup(phase = "InProgress") {
   const client = Object.assign(new EventEmitter(), {

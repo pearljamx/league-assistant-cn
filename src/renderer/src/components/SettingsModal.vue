@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import {
   AppWindow,
   ArrowUpRight,
@@ -14,16 +14,20 @@ import {
 } from "@lucide/vue";
 import { api } from "../api";
 import BrandMark from "./BrandMark.vue";
-import brandArt from "../assets/brand-art.jpg";
+import brandArt from "../assets/summit-about.webp";
 import {
   acceptUpdate,
+  encounterRevision,
   notify,
   openPlayer,
   save,
   settings,
   state,
   updateState,
+  type SettingsSection,
 } from "../store";
+import ToggleSwitch from "./ToggleSwitch.vue";
+import { vDialog } from "./dialog";
 import { date, playerTagNames } from "../format";
 import type {
   AramggStatus,
@@ -32,16 +36,24 @@ import type {
 } from "../../../shared/types";
 import { version as appVersion } from "../../../../package.json";
 
+const props = defineProps<{ initialSection: SettingsSection }>();
 const emit = defineEmits<{ close: [] }>();
-const sections = [
-  { id: "general", name: "通用", icon: MonitorCog },
-  { id: "windows", name: "多窗口", icon: AppWindow },
-  { id: "recognition", name: "海克斯识别", icon: ScanLine },
-  { id: "players", name: "玩家标记", icon: Tag },
-  { id: "data", name: "数据与隐私", icon: ShieldCheck },
-  { id: "about", name: "关于", icon: Info },
+const appearances = [
+  { id: "system", label: "跟随系统" },
+  { id: "light", label: "浅色" },
+  { id: "dark", label: "深色" },
 ] as const;
-const section = ref<(typeof sections)[number]["id"]>("general");
+const sections = [
+  { id: "general", name: "通用", icon: MonitorCog, color: "gray" },
+  { id: "windows", name: "多窗口", icon: AppWindow, color: "blue" },
+  { id: "recognition", name: "海克斯识别", icon: ScanLine, color: "purple" },
+  { id: "players", name: "玩家标记", icon: Tag, color: "pink" },
+  { id: "data", name: "数据与隐私", icon: ShieldCheck, color: "green" },
+  { id: "about", name: "关于", icon: Info, color: "blue" },
+] as const;
+const section = ref<SettingsSection>(props.initialSection);
+const body = ref<HTMLElement>();
+watch(section, () => body.value?.scrollTo(0, 0));
 const displays = ref([
   { id: 0, name: "自动跟随游戏窗口", width: 0, height: 0 },
 ]);
@@ -61,7 +73,15 @@ async function removeNote(puuid: string) {
   else notify(result.error || "删除失败");
 }
 async function clearEncounters() {
+  const owner = state.value.summoner?.puuid,
+    platform = state.value.platform;
   const result = await api.clearEncounters();
+  if (
+    owner !== state.value.summoner?.puuid ||
+    platform !== state.value.platform
+  )
+    return;
+  if (result.ok) encounterRevision.value++;
   notify(result.ok ? "已清除本账号的遇到记录" : result.error || "清除失败");
 }
 function viewNote(note: PlayerNote) {
@@ -113,6 +133,8 @@ onMounted(async () => {
 <template>
   <div class="modal-backdrop" @click.self="$emit('close')">
     <section
+      v-dialog
+      @keydown.esc.stop="$emit('close')"
       class="modal settings-modal"
       role="dialog"
       aria-modal="true"
@@ -124,21 +146,41 @@ onMounted(async () => {
           v-for="item in sections"
           :key="item.id"
           :class="{ active: section === item.id }"
+          :aria-pressed="section === item.id"
           @click="section = item.id"
         >
-          <component :is="item.icon" :size="16" />{{ item.name }}
+          <span :class="['icon-tile', item.color]"
+            ><component :is="item.icon" :size="16" /></span
+          >{{ item.name }}
         </button>
       </nav>
-      <div class="settings-body">
-        <button
-          class="icon-button settings-close"
-          aria-label="关闭设置"
-          @click="$emit('close')"
-        >
-          <X :size="19" />
-        </button>
+      <button
+        class="icon-button settings-close"
+        aria-label="关闭设置"
+        @click="$emit('close')"
+      >
+        <X :size="19" />
+      </button>
+      <div ref="body" class="settings-body">
         <template v-if="section === 'general'">
-          <h3>通用</h3>
+          <h3>外观</h3>
+          <div class="appearance-settings" role="group" aria-label="外观模式">
+            <button
+              v-for="choice in appearances"
+              :key="choice.id"
+              :class="[
+                'appearance-choice',
+                { active: (settings.appearance ?? 'system') === choice.id },
+              ]"
+              :aria-pressed="(settings.appearance ?? 'system') === choice.id"
+              @click="save({ appearance: choice.id })"
+            >
+              <span :class="['theme-example', choice.id]" aria-hidden="true"
+                ><span></span
+              ></span>
+              {{ choice.label }}
+            </button>
+          </div>
           <div class="setting-row">
             <div>
               <strong>关闭主窗口时</strong>
@@ -165,6 +207,15 @@ onMounted(async () => {
               <p>右键托盘图标可切换自动接受、客户端小窗或退出。</p>
             </div>
           </div>
+          <div class="setting-row">
+            <div>
+              <strong>键盘快捷键</strong>
+              <p>
+                Ctrl + K 搜索召唤师　·　Ctrl + B 切换侧栏　·　Ctrl + , 打开设置
+              </p>
+              <p>F6 手动识别海克斯三选一　·　Esc 关闭弹窗</p>
+            </div>
+          </div>
         </template>
         <template v-if="section === 'windows'">
           <h3>多窗口</h3>
@@ -176,18 +227,11 @@ onMounted(async () => {
                 小窗；英雄信息窗只在英雄选择时出现，进入游戏自动收起。
               </p>
             </div>
-            <button
-              class="switch"
-              :class="{ on: settings.companionWindows !== false }"
-              role="switch"
-              :aria-checked="settings.companionWindows !== false"
-              aria-label="自动显示客户端小窗"
-              @click="
-                save({ companionWindows: settings.companionWindows === false })
-              "
-            >
-              <span></span>
-            </button>
+            <ToggleSwitch
+              label="自动显示客户端小窗"
+              :checked="settings.companionWindows !== false"
+              @change="save({ companionWindows: $event })"
+            />
           </div>
           <div class="setting-row">
             <div>
@@ -228,16 +272,11 @@ onMounted(async () => {
               <strong>游戏内悬浮窗</strong>
               <p>识别成功时显示；穿透点击，不抢走游戏焦点。</p>
             </div>
-            <button
-              class="switch"
-              :class="{ on: settings.overlay }"
-              role="switch"
-              :aria-checked="settings.overlay"
-              aria-label="游戏内悬浮窗"
-              @click="save({ overlay: !settings.overlay })"
-            >
-              <span></span>
-            </button>
+            <ToggleSwitch
+              label="游戏内悬浮窗"
+              :checked="settings.overlay"
+              @change="save({ overlay: $event })"
+            />
           </div>
         </template>
         <template v-if="section === 'recognition'">
@@ -250,16 +289,11 @@ onMounted(async () => {
                 F6 手动识别。截图只在内存中处理，不保存、不上传。
               </p>
             </div>
-            <button
-              class="switch"
-              :class="{ on: settings.autoRecognize }"
-              role="switch"
-              :aria-checked="settings.autoRecognize"
-              aria-label="自动检测三选一"
-              @click="save({ autoRecognize: !settings.autoRecognize })"
-            >
-              <span></span>
-            </button>
+            <ToggleSwitch
+              label="自动检测三选一"
+              :checked="settings.autoRecognize"
+              @change="save({ autoRecognize: $event })"
+            />
           </div>
           <div class="setting-row">
             <div>
@@ -288,7 +322,8 @@ onMounted(async () => {
         <template v-if="section === 'players'">
           <h3>玩家标记</h3>
           <p class="settings-disclaimer">
-            标记与备注只保存在本机，不上传；“遇到过”只来自你自己的战绩记录。
+            标记与备注只保存在本机。“与你同局”来自你自己的战绩，最多保留与每位玩家同局的
+            30 场，包含当局胜负和 K/D/A。
           </p>
           <div v-for="note in notes" :key="note.puuid" class="setting-row">
             <div>
@@ -326,7 +361,9 @@ onMounted(async () => {
           <div class="setting-row">
             <div>
               <strong>清除遇到记录</strong>
-              <p>只清除当前账号与大区的“遇到过的玩家”记录，不影响标记。</p>
+              <p>
+                清除当前账号和大区的同局记录，保留玩家标记。再次加载自己的战绩会重新记录同局玩家。
+              </p>
             </div>
             <button
               class="button secondary"
@@ -505,10 +542,7 @@ onMounted(async () => {
                 <small>v{{ appVersion }}</small></strong
               >
               <p>把每一次三选一，磨成珍珠。</p>
-              <small
-                >品牌形象取自 PEARLJAM 的原画 · 由
-                PEARLJAM（pearljamx）制作的英雄联盟国服助手</small
-              >
+              <small>由 PEARLJAM（pearljamx）制作的英雄联盟国服助手</small>
             </div>
           </div>
           <div class="setting-row update-row">
@@ -580,18 +614,15 @@ onMounted(async () => {
           <div class="setting-row">
             <div>
               <strong>自动检查更新</strong>
-              <p>启动后与每 6 小时读取一次 GitHub 发布信息，只提示，不自动安装。</p>
+              <p>
+                启动后与每 6 小时读取一次 GitHub 发布信息，只提示，不自动安装。
+              </p>
             </div>
-            <button
-              class="switch"
-              :class="{ on: settings.autoCheckUpdate !== false }"
-              role="switch"
-              :aria-checked="settings.autoCheckUpdate !== false"
-              aria-label="自动检查更新"
-              @click="save({ autoCheckUpdate: settings.autoCheckUpdate === false })"
-            >
-              <span></span>
-            </button>
+            <ToggleSwitch
+              label="自动检查更新"
+              :checked="settings.autoCheckUpdate !== false"
+              @change="save({ autoCheckUpdate: $event })"
+            />
           </div>
           <div class="setting-row">
             <div>
@@ -606,9 +637,11 @@ onMounted(async () => {
             <div>
               <strong>致谢与数据来源</strong>
               <p>
-                界面参考 LeagueAkari；国服统计来自腾讯 101 与 AramHex（CC BY-NC
-                4.0）；海克斯全球样本来自
-                aramgg.com 官方数据 API（经 PEARLJAM HEX 公共数据包分发）；游戏内卡片标注思路参考太农海克斯助手（经作者授权，本项目独立实现）；强化图标来自本机客户端；大乱斗平衡调整来自
+                界面参考 Apple 人机界面指南，功能参考
+                LeagueAkari。国服统计来自腾讯 101 与 AramHex（CC BY-NC
+                4.0）；海克斯全球样本来自 aramgg.com 官方数据 API（经 PEARLJAM
+                HEX
+                公共数据包分发）；游戏内卡片标注思路参考太农海克斯助手（经作者授权，本项目独立实现）；强化图标来自本机客户端；大乱斗平衡调整来自
                 League of Legends Wiki（CC BY-SA 3.0）。
               </p>
             </div>
@@ -636,13 +669,13 @@ onMounted(async () => {
   height: 4px;
   margin: 6px 0;
   border-radius: 2px;
-  background: #ffffff12;
+  background: var(--control);
   overflow: hidden;
 }
 .update-progress span {
   display: block;
   height: 100%;
-  background: var(--gold);
+  background: var(--accent);
   transition: width 0.2s;
 }
 .update-hint {

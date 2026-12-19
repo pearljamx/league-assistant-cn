@@ -86,6 +86,30 @@ it("只从本人对局记录同局公开玩家，区分队友与对手并去重"
   expect((await store.encounters("self", "OTHER", "ally")).total).toBe(0);
   expect((await store.encounters("other-owner", "HN1", "ally")).total).toBe(0);
 });
+it("同局只记该玩家的实际胜负和 K/D/A，旧记录缺项时不补零，重读可补齐且不重复", async () => {
+  const { store, storage } = await setup();
+  const game = match("12", "2026-10-29T10:00:00Z");
+  const enemy = game.players[2];
+  enemy.scoreIncomplete = true;
+  await store.record("self", "HN1", [game]);
+  expect(
+    (await store.encounters("self", "HN1", "enemy")).games[0].theirScore,
+  ).toBeUndefined();
+  Object.assign(enemy, {
+    scoreIncomplete: false,
+    kills: 7,
+    deaths: 1,
+    assists: 17,
+  });
+  await store.record("self", "HN1", [game]);
+  const met = await new PlayerStore(storage).encounters("self", "HN1", "enemy");
+  expect(met.total).toBe(1);
+  expect(met.games[0]).toMatchObject({
+    win: true,
+    sameTeam: false,
+    theirScore: { win: false, kills: 7, deaths: 1, assists: 17 },
+  });
+});
 it("本人不在的对局不计入", async () => {
   const { store } = await setup();
   const foreign = match("9", "2026-10-29T10:00:00Z");

@@ -1,12 +1,10 @@
-// 由用户提供的原画 resources/brand/pearljam-art.jpg 生成品牌素材：
-// 程序图标 icon.png（512）/ icon.ico（16–256）、界面标志 brand-mark.png 与压缩后的原画 brand-art.jpg。
-// 用法：node_modules\electron\dist\electron.exe scripts/build-brand.mjs
+// npm run brand:build 从 resources/icon.svg 生成应用、托盘及界面图标。
 import { app, BrowserWindow } from "electron";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const art = await readFile(resolve(root, "resources/brand/pearljam-art.jpg"));
+const source = await readFile(resolve(root, "resources/icon.svg"), "utf8");
 const icoSizes = [16, 24, 32, 48, 64, 128, 256];
 
 /** ICO 容器：每个尺寸直接内嵌 PNG（Windows Vista 起支持）。 */
@@ -31,110 +29,77 @@ function ico(images) {
   return Buffer.concat([header, ...images.map((item) => item.png)]);
 }
 
-/**
- * 在页面内用 canvas 绘制：六边形裁出原画中的猫脸，外圈紫粉渐变描边 + 金色内线。
- * 小尺寸单独绘制（裁得更近、描边更粗），保证 16px 也能认出猫脸。
- */
-const draw = String.raw`
-async function brand(src) {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  const hex = (ctx, c, r) => {
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI / 6 + (i * Math.PI) / 3;
-      const x = c + r * Math.cos(a), y = c + r * Math.sin(a);
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+/** 大小两档轮廓分别栅格化，小图省略内耳等细节，保证在任务栏和托盘清晰可见。 */
+const draw = async (svg, sizes) => {
+  const icons = {};
+  for (const size of sizes) {
+    const image = new Image();
+    const xml = new DOMParser().parseFromString(svg, "image/svg+xml");
+    if (xml.querySelector("parsererror")) throw new Error("图标 SVG 无法解析");
+    if (size <= 24) {
+      xml.getElementById("details").remove();
+      xml.getElementById("stripes").remove();
+      xml.getElementById("glints").remove();
+      xml.getElementById("smile").setAttribute("stroke-width", "9");
     }
-    ctx.closePath();
-  };
-  const icon = (size) => {
+    const scale = size <= 128 ? 4 : 1;
+    xml.documentElement.setAttribute("width", size * scale);
+    xml.documentElement.setAttribute("height", size * scale);
+    image.src =
+      "data:image/svg+xml;charset=utf-8," +
+      encodeURIComponent(new XMLSerializer().serializeToString(xml));
+    await image.decode();
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext("2d");
-    const small = size <= 48;
-    const c = size / 2, r = size * 0.485;
-    const rim = size * (small ? 0.09 : 0.055);
-    ctx.lineJoin = "round";
-    // 猫脸裁切区域（原画 1254×1254 坐标）。
-    const crop = small ? [500, 400, 420] : [450, 300, 560];
-    ctx.save();
-    hex(ctx, c, r - rim / 2);
-    ctx.clip();
-    ctx.fillStyle = "#2a1838";
-    ctx.fillRect(0, 0, size, size);
-    ctx.drawImage(image, crop[0], crop[1], crop[2], crop[2], 0, 0, size, size);
-    // 紫色暗角，呼应原画的漫画背景。
-    const vignette = ctx.createRadialGradient(c, c * 0.95, r * 0.45, c, c, r);
-    vignette.addColorStop(0, "#00000000");
-    vignette.addColorStop(1, "#3b1a5acc");
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, size, size);
-    ctx.restore();
-    const outer = ctx.createLinearGradient(0, 0, size, size);
-    outer.addColorStop(0, "#f07ab8");
-    outer.addColorStop(0.5, "#9a55e0");
-    outer.addColorStop(1, "#5b2b9a");
-    hex(ctx, c, r - rim / 2);
-    ctx.strokeStyle = outer;
-    ctx.lineWidth = rim;
-    ctx.stroke();
-    if (size >= 32) {
-      hex(ctx, c, r - rim * 1.05);
-      ctx.strokeStyle = "#f2c766";
-      ctx.lineWidth = Math.max(1, size * 0.012);
-      ctx.stroke();
-    }
-    return canvas.toDataURL("image/png");
-  };
-  const scaled = (width, quality) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = width;
-    canvas.getContext("2d").drawImage(image, 0, 0, width, width);
-    return canvas.toDataURL("image/jpeg", quality);
-  };
-  const sizes = ${JSON.stringify([...new Set([...icoSizes, 512, 1024])])};
-  return {
-    icons: Object.fromEntries(sizes.map((size) => [size, icon(size)])),
-    art: scaled(960, 0.86),
-  };
-}`;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, size, size);
+    icons[size] = canvas.toDataURL("image/png");
+  }
+  return icons;
+};
 
+app.setPath("userData", resolve(root, "artifacts/brand-profile"));
 app.disableHardwareAcceleration();
-app.whenReady().then(async () => {
-  const window = new BrowserWindow({
-    show: false,
-    webPreferences: { offscreen: true },
+app
+  .whenReady()
+  .then(async () => {
+    const window = new BrowserWindow({
+      show: false,
+      webPreferences: { offscreen: true },
+    });
+    await window.loadURL(
+      "data:text/html;charset=utf-8,<!doctype html><body></body>",
+    );
+    const sizes = [...icoSizes, 512, 1024];
+    const data = await window.webContents.executeJavaScript(
+      "(" +
+        draw.toString() +
+        ")(" +
+        JSON.stringify(source) +
+        "," +
+        JSON.stringify(sizes) +
+        ")",
+    );
+    const png = (size) => Buffer.from(data[size].split(",")[1], "base64");
+    const assets = resolve(root, "src/renderer/src/assets");
+    await mkdir(assets, { recursive: true });
+    await writeFile(resolve(root, "resources/icon.png"), png(512));
+    await writeFile(resolve(root, "resources/tray.png"), png(16));
+    await writeFile(
+      resolve(root, "resources/brand/pearljam-hex-1024.png"),
+      png(1024),
+    );
+    await writeFile(
+      resolve(root, "resources/icon.ico"),
+      ico(icoSizes.map((size) => ({ size, png: png(size) }))),
+    );
+    await writeFile(resolve(assets, "brand-mark.png"), png(256));
+    await writeFile(resolve(assets, "brand-mark-small.png"), png(48));
+    console.log("PEARLJAM HEX 图标已生成");
+    app.quit();
+  })
+  .catch((error) => {
+    console.error(error);
+    app.exit(1);
   });
-  await window.loadURL(
-    "data:text/html;charset=utf-8,<!doctype html><body></body>",
-  );
-  const result = await window.webContents.executeJavaScript(
-    `${draw}; brand(${JSON.stringify("data:image/jpeg;base64," + art.toString("base64"))})`,
-  );
-  const decode = (url) =>
-    Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
-  const assets = resolve(root, "src/renderer/src/assets");
-  await mkdir(assets, { recursive: true });
-  await writeFile(
-    resolve(root, "resources/icon.png"),
-    decode(result.icons[512]),
-  );
-  await writeFile(
-    resolve(root, "resources/brand/pearljam-hex-1024.png"),
-    decode(result.icons[1024]),
-  );
-  await writeFile(
-    resolve(root, "resources/icon.ico"),
-    ico(icoSizes.map((size) => ({ size, png: decode(result.icons[size]) }))),
-  );
-  await writeFile(resolve(assets, "brand-mark.png"), decode(result.icons[256]));
-  await writeFile(
-    resolve(assets, "brand-mark-small.png"),
-    decode(result.icons[48]),
-  );
-  await writeFile(resolve(assets, "brand-art.jpg"), decode(result.art));
-  console.log("brand assets written");
-  app.quit();
-});

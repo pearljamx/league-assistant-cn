@@ -30,7 +30,7 @@ export function summarize(
     if (match.private || match.remake || match.duration < 240) continue;
     if (!sameMode(match, mode)) continue;
     const self = match.players.find((player) => player.puuid === puuid);
-    if (!self) continue;
+    if (!self || self.scoreIncomplete) continue;
     summary.games++;
     if (self.win) summary.wins++;
     summary.kills += self.kills;
@@ -49,8 +49,7 @@ export function statsLine(
   if (!summary) return `${name}：战绩暂不可用`;
   if (!summary.games) return `${name}：近期无${modeLabel[mode]}对局`;
   const rate = Math.round((summary.wins / summary.games) * 100);
-  const kda =
-    (summary.kills + summary.assists) / Math.max(1, summary.deaths);
+  const kda = (summary.kills + summary.assists) / Math.max(1, summary.deaths);
   const avg = (value: number) => (value / summary.games).toFixed(1);
   return `${name}：近${summary.games}场${modeLabel[mode]} ${summary.wins}胜${summary.games - summary.wins}负 ${rate}% · KDA ${kda.toFixed(1)}（${avg(summary.kills)}/${avg(summary.deaths)}/${avg(summary.assists)}）`;
 }

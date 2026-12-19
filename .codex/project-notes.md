@@ -182,3 +182,11 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 
 - 功能 313b4bd（Mini 窗秒数步进、自动匹配条件、回房后自动匹配修复）+ 0fd7240（游戏内卡片标注）；版本 7c6e3ba，User-Agent 改 PearljamHex/0.5。重新 ocr:build 后 build:win：Setup c28a5814…、Portable 9a590d3a…。
 - 标签 v0.5.0 → 7c6e3ba，gh release --prerelease 上传三附件；服务端 digest 与本地一致，公开 SHA256SUMS diff 一致；Windows CI 42494540185 success。真实客户端写操作与在线更新全流程仍待用户实测。
+
+## 2026-12-19 本机界面预览
+
+- 保留 Windows Electron + Vue 3 + TypeScript。默认首页 HomeView.vue、分组侧栏、三档主题、快捷开关、键盘弹窗。主窗和双小窗共用主题，游戏标注维持高对比度。资源与设计记录在 [docs/ui-design.md](../docs/ui-design.md)，应用图标修改后运行 `npm run brand:build`。未增加依赖。
+- 主窗尺寸以原生客户区为准。先运行 `npm run build`，再逐个运行 `npm run test:appearance`、`test:live`、`test:renderer`、`test:history`、`test:companions`、`test:overlay`。截图在 artifacts/screenshots。十人测试数据均为合成，窄窗每队 3+2。原生桌面及便携版烟测使用 artifacts/smoke-profiles 下的独立配置。
+- 实时列表按公开 PUUID 或完整同区 Riot ID 核对姓名、标签。权限拒绝时不展示过期历史。EncounterGame.theirScore 仅从本人同局中读取，旧记录缺项可补齐，按账号大区隔离。清除记录后使在途的旧读取失效。同局分开展示，不参与近期战绩统计、复制或发送。
+- Windows 本机预览先 `npm run ocr:build`，再 `npm run build:preview` 与 `npm run test:preview`。保持版本 0.5.0，产物仅在 dist/ui-preview，SHA-256 前缀分别为 Portable eaea19ac、Setup 5a453833。原 dist 的发布版与线上预发布未改动。结果见 [验收记录](../docs/verification.md)。
+- 本次 GitHub 同步范围为 `origin/main` 的源码、成品插画及图标、测试和文档。保留原有 v0.5.0 标签与 Release。推送后按提交 SHA 检查 Windows checks，包含新增的 `npm run test:appearance`。本机原图、参考资料、测试安装与预览包均不提交。

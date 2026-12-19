@@ -94,3 +94,10 @@
 - 修复：连接阶段 30 秒超时，拿到响应后改为空闲超时（60 秒无数据才中断，不限总时长）；中断保留 .part，再次下载先重算已下载部分 SHA-256 再用 Range 续传（服务器不回 206 则从头）；只有校验不符或大小异常才删 .part；启动 cleanup 只保留比当前新的 .part。
 - 验证：以 0.4.0 身份真实下载 v0.4.1 Setup（208 MB）43.5 秒完成并校验通过（Node 需 scripts/network.mjs 代理适配；打包后用 Electron net.fetch 走系统代理）。
 - 注意：已安装的 0.4.0/0.4.1 自带旧更新器，无法在线更新到修复版，需手动安装一次修复版。
+
+## 2026-12-19 Windows 标题栏与预览包验收
+
+- 标题栏控件被 Windows 的窗口按钮挡住。实测 Electron 提供可用标题栏宽度时，`display-mode: window-controls-overlay` 的媒体条件仍可能为 false。使用 `env(titlebar-area-width, 100vw)` 直接计算右侧留白。Playwright 改模拟视口不改变原生按钮位置，需使用 `BrowserWindow.setContentSize`。已用 `npm run test:appearance` 验证 1380 × 900 和 1040 × 700。
+- 同版本便携版测试找不到首页。PowerShell 的 `npm.ps1` 此次未将额外的 `--preview` 传给脚本，导致启动 dist 下的旧版。改用 `npm run test:preview`，日志须显示 `dist/ui-preview` 和 `firstPage: 首页`。无论成功失败都关闭本次测试的独立窗口。
+- 实时测试退出对局仍有十人时先检查合成接口是否按 phase 清空 players。完整公开 Riot ID 没有 PUUID 时须核对姓名和标签，不能直接显示身份隐藏。切区、迟到结果与无权限案例在 `npm run test:live` 验证。
+- 队员明细不全时按可见人数求参团率会出现超过 100% 的结果。队伍资料不足时相关比例显示横线，单局详情保留可见玩家。

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { Clock, History, Search, Trash2, X } from "@lucide/vue";
 import { openPlayer, openRiotId, state, summonerTarget } from "../store";
+import { vDialog } from "./dialog";
 
 const emit = defineEmits<{ close: [] }>();
 // 搜索历史只是本机便捷记录：保存在本窗口存储，可随时清空，读写失败时忽略。
@@ -97,6 +98,7 @@ onMounted(async () => {
 <template>
   <div class="modal-backdrop search-backdrop" @click.self="$emit('close')">
     <section
+      v-dialog
       class="modal search-pane"
       role="dialog"
       aria-modal="true"

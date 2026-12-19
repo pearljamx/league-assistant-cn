@@ -151,7 +151,7 @@ watch(
             <h2>选人台</h2>
             <p>大乱斗重随，以及重随后从备选席拿回原英雄</p>
           </div>
-          <Shuffle :size="20" class="gold-icon" />
+          <span class="icon-tile blue"><Shuffle :size="20" /></span>
         </div>
         <p class="toolkit-state">
           {{
@@ -200,7 +200,7 @@ watch(
             <h2>客户端修复</h2>
             <p>客户端界面卡住、黑屏或窗口尺寸异常时使用</p>
           </div>
-          <MonitorCog :size="20" class="gold-icon" />
+          <span class="icon-tile orange"><MonitorCog :size="20" /></span>
         </div>
         <div class="toolkit-actions">
           <button
@@ -229,7 +229,8 @@ watch(
             <h2>好友与观战</h2>
             <p>游戏中的好友排在最前，可直接观战</p>
           </div>
-          <button
+          <span class="icon-tile purple"><Users :size="20" /></span
+          ><button
             class="icon-button"
             aria-label="刷新好友列表"
             @click="loadFriends"
@@ -278,7 +279,7 @@ watch(
             <h2>聊天状态与签名</h2>
             <p>修改好友列表里显示的在线状态和个性签名</p>
           </div>
-          <MessageCircle :size="20" class="gold-icon" />
+          <span class="icon-tile green"><MessageCircle :size="20" /></span>
         </div>
         <div class="setting-row">
           <div><strong>在线状态</strong></div>

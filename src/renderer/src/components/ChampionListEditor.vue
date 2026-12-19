@@ -22,6 +22,14 @@ const matches = computed(() => {
     )
     .slice(0, 8);
 });
+function leave(event: FocusEvent) {
+  if (
+    !(event.currentTarget as HTMLElement).contains(
+      event.relatedTarget as Node | null,
+    )
+  )
+    open.value = false;
+}
 function add(id: number) {
   if (props.modelValue.length >= 10) return;
   emit("update:modelValue", [...props.modelValue, id]);
@@ -63,21 +71,30 @@ function raise(index: number) {
           <X :size="13" />
         </button>
       </li>
-      <li v-if="modelValue.length < 10" class="champion-list-add">
+      <li
+        v-if="modelValue.length < 10"
+        class="champion-list-add"
+        @focusout="leave"
+        @keydown.esc="open = false"
+      >
         <Plus :size="14" />
         <input
           v-model="query"
           :aria-label="label"
           placeholder="搜索英雄添加"
           @focus="open = true"
-          @keydown.enter.prevent="matches[0] && add(matches[0].id)"
+          @input="open = true"
+          @keydown.enter.prevent="
+            !$event.isComposing && open && matches[0] && add(matches[0].id)
+          "
         />
         <div v-if="open && matches.length" class="champion-list-menu">
           <button
             v-for="champion in matches"
             :key="champion.id"
             :aria-label="`添加 ${champion.name}`"
-            @mousedown.prevent="add(champion.id)"
+            @mousedown.prevent
+            @click="add(champion.id)"
           >
             <ChampionIcon :champion="champion" :size="22" />{{ champion.name
             }}<small>{{ champion.title }}</small>
@@ -104,7 +121,7 @@ function raise(index: number) {
   gap: 6px;
   padding: 3px 4px 3px 3px;
   border-radius: 6px;
-  background: #ffffff08;
+  background: var(--hover);
   border: 1px solid var(--line);
   font-size: 12px;
 }
@@ -121,12 +138,14 @@ function raise(index: number) {
   z-index: 20;
   top: calc(100% + 4px);
   left: 0;
-  width: 220px;
+  width: 208px;
+  max-height: 210px;
+  overflow: auto;
   padding: 4px;
   border-radius: 8px;
   background: var(--panel);
   border: 1px solid var(--line-strong);
-  box-shadow: 0 8px 24px #0008;
+  box-shadow: var(--lift);
 }
 .champion-list-menu button {
   width: 100%;
@@ -139,7 +158,7 @@ function raise(index: number) {
   font-size: 12px;
 }
 .champion-list-menu button:hover {
-  background: #ffffff0d;
+  background: var(--hover);
 }
 .champion-list-menu small {
   margin-left: auto;
@@ -155,6 +174,6 @@ function raise(index: number) {
 }
 .icon-button:hover {
   color: var(--text);
-  background: #ffffff10;
+  background: var(--hover);
 }
 </style>

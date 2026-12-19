@@ -1,9 +1,13 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
+import { smokeProfile } from "./smoke-profile.mjs";
+const output = process.argv.includes("--preview") ? "dist/ui-preview" : "dist";
+console.log("便携版测试目录", output);
 
 const server = createServer();
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -13,14 +17,14 @@ const env = { ...process.env };
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 delete env.ELECTRON_RUN_AS_NODE;
 const child = spawn(
-  resolve(`dist/PearljamHex-${version}-x64-Portable.exe`),
+  resolve(output, `PearljamHex-${version}-x64-Portable.exe`),
   [
     `--remote-debugging-port=${port}`,
-    `--user-data-dir=${resolve("artifacts/portable-smoke-profile")}`,
+    `--user-data-dir=${await smokeProfile()}`,
   ],
   { env, windowsHide: true, stdio: "ignore" },
 );
-let browser;
+let browser, page;
 try {
   let ready = false;
   // 便携包首次启动要先解压（约 180 MB，实测 39 秒），这里最多等 2 分钟。
@@ -36,12 +40,41 @@ try {
   }
   assert(ready, "Portable app did not expose its local test port");
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-  const page = browser
-    .contexts()
-    .flatMap((context) => context.pages())
-    .find((page) => !new URL(page.url()).hash);
+  for (let i = 0; i < 100 && !page; i++) {
+    page = browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .find((tab) => tab.url().endsWith("/out/renderer/index.html"));
+    if (!page) await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   assert(page, "Portable main window missing");
+  page.setDefaultTimeout(10000);
   await page.locator(".main-workspace").waitFor();
+  const saved = await page.evaluate(() => window.assistant.getSettings());
+  assert.equal(saved.data?.closeAction, "quit", "应用未打开隔离配置");
+  assert.equal(saved.data?.autoCheckUpdate, false);
+  await page.locator(".brand-splash").waitFor({ state: "detached" });
+  const firstPage = await page
+    .locator("#sidebar [aria-current=page]")
+    .getAttribute("aria-label");
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await page.locator(".home-view").waitFor();
+  const iconReady = await page
+    .locator(".side-brand img")
+    .evaluate((node) => node.complete && node.naturalWidth > 0);
+  assert(iconReady, "安装资源中的图标未加载");
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  for (const [label, name] of [
+    ["深色", "dark"],
+    ["浅色", "light"],
+    ["跟随系统", "system"],
+  ]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await page.locator("html[data-appearance=" + name + "]").waitFor();
+    const saved = await page.evaluate(() => window.assistant.getSettings());
+    assert.equal(saved.data?.appearance, name);
+  }
+  await page.getByRole("button", { name: "关闭设置" }).click();
   let connection;
   for (let attempt = 0; attempt < 60; attempt++) {
     connection = await page.evaluate(() => window.assistant.getState());
@@ -59,6 +92,9 @@ try {
   );
   const displays = await page.evaluate(() => window.assistant.getDisplays());
   const status = {
+    firstPage,
+    appearanceSwitch: true,
+    iconReady,
     ok: connection.ok,
     status: connection.data.status,
     region: connection.data.region,
@@ -68,8 +104,13 @@ try {
   assert(status.ok);
   assert(status.ocrReady);
   console.log(JSON.stringify({ portableLaunch: "passed", ...status }));
-  await page.close();
 } finally {
+  if (page && !page.isClosed()) await page.close().catch(() => {});
   await browser?.close().catch(() => {});
-  child.kill();
+  if (child.exitCode === null) {
+    await once(child, "exit", { signal: AbortSignal.timeout(15000) }).catch(
+      () => {},
+    );
+    if (child.exitCode === null) child.kill();
+  }
 }

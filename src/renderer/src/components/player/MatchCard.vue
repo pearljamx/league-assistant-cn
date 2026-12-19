@@ -26,7 +26,7 @@ const result = computed(() =>
     ? { text: "重开", tone: "neutral" }
     : props.match.private
       ? { text: "隐私对局", tone: "neutral" }
-      : self.value
+      : self.value && !self.value.scoreIncomplete
         ? self.value.win
           ? { text: "胜利", tone: "win" }
           : { text: "失败", tone: "loss" }
@@ -36,6 +36,8 @@ const result = computed(() =>
 const teamTotals = (match: Match, teamId: number) => {
   const members = match.players.filter((player) => player.teamId === teamId);
   return {
+    complete:
+      members.length === 5 && !members.some((player) => player.scoreIncomplete),
     kills: members.reduce((sum, player) => sum + player.kills, 0),
     deaths: members.reduce((sum, player) => sum + player.deaths, 0),
     assists: members.reduce((sum, player) => sum + player.assists, 0),
@@ -43,8 +45,14 @@ const teamTotals = (match: Match, teamId: number) => {
     gold: members.reduce((sum, player) => sum + player.gold, 0),
   };
 };
-const share = (value: number, total: number) =>
-  total > 0 ? `${Math.round((value / total) * 100)}%` : "—";
+const share = (
+  value: number,
+  team: ReturnType<typeof teamTotals> | null,
+  key: "kills" | "damage",
+) =>
+  team?.complete && team[key] > 0 && value >= 0 && value <= team[key]
+    ? `${Math.round((value / team[key]) * 100)}%`
+    : "—";
 const kdaRatio = (player: MatchPlayer) =>
   player.deaths
     ? ((player.kills + player.assists) / player.deaths).toFixed(2)
@@ -79,7 +87,7 @@ const detailTeams = computed(() => {
     const members = match.players.filter((player) => player.teamId === id);
     return {
       id,
-      win: members[0]?.win ?? false,
+      win: members.find((player) => !player.scoreIncomplete)?.win,
       totals: teamTotals(match, id),
       most,
       members,
@@ -104,7 +112,7 @@ const isMe = (player: MatchPlayer) =>
     <div class="mc-overview">
       <div class="mc-result">
         <strong>{{ result.text }}</strong
-        ><span>{{ matchMode(match) }}</span
+        ><span :title="matchMode(match)">{{ matchMode(match) }}</span
         ><small>{{ date(match.date) }}</small
         ><small>{{ duration(match.duration) }}</small>
       </div>
@@ -117,7 +125,7 @@ const isMe = (player: MatchPlayer) =>
           champions.get(self?.championId ?? 0)?.name || "未提供英雄"
         }}</span>
       </div>
-      <div v-if="self" class="mc-stats">
+      <div v-if="self && !self.scoreIncomplete" class="mc-stats">
         <div class="mc-kda">
           <strong
             >{{ self.kills }} <i>/</i> <em>{{ self.deaths }}</em> <i>/</i>
@@ -125,11 +133,11 @@ const isMe = (player: MatchPlayer) =>
           >
           <small
             >{{ kdaRatio(self) }} KDA · 参团
-            {{ share(self.kills + self.assists, selfTeam?.kills ?? 0) }}</small
+            {{ share(self.kills + self.assists, selfTeam, "kills") }}</small
           >
         </div>
         <div class="mc-figure">
-          <strong>{{ share(self.damage, selfTeam?.damage ?? 0) }}</strong>
+          <strong>{{ share(self.damage, selfTeam, "damage") }}</strong>
           <small>伤害 {{ kilo(self.damage) }}</small>
         </div>
         <div class="mc-figure mc-optional">
@@ -209,10 +217,15 @@ const isMe = (player: MatchPlayer) =>
         <section
           v-for="team in detailTeams"
           :key="team.id"
-          :class="['mc-table', team.win ? 'win' : 'loss']"
+          :class="[
+            'mc-table',
+            team.win === undefined ? '' : team.win ? 'win' : 'loss',
+          ]"
         >
           <header class="mc-table-head">
-            <strong>{{ team.win ? "胜利" : "失败" }}</strong
+            <strong>{{
+              team.win === undefined ? "—" : team.win ? "胜利" : "失败"
+            }}</strong
             ><span>{{ sideName(team.id) }}</span
             ><span
               >{{ team.totals.kills }} / {{ team.totals.deaths }} /
@@ -265,13 +278,14 @@ const isMe = (player: MatchPlayer) =>
                 }}</small></span
               ></span
             ><span class="mc-cell"
-              ><b
+              ><b v-if="player.scoreIncomplete">—</b
+              ><b v-else
                 >{{ player.kills }} / {{ player.deaths }} /
                 {{ player.assists }}</b
-              ><small
+              ><small v-if="!player.scoreIncomplete"
                 >{{ kdaRatio(player) }} · 参团
                 {{
-                  share(player.kills + player.assists, team.totals.kills)
+                  share(player.kills + player.assists, team.totals, "kills")
                 }}</small
               ></span
             ><span class="mc-cell"
@@ -281,7 +295,7 @@ const isMe = (player: MatchPlayer) =>
                   :style="{ width: (player.damage / team.most) * 100 + '%' }"
                 ></i></i
               ><small
-                >占队伍 {{ share(player.damage, team.totals.damage) }}</small
+                >占队伍 {{ share(player.damage, team.totals, "damage") }}</small
               ></span
             ><span class="mc-cell"
               ><b>{{
@@ -316,24 +330,33 @@ const isMe = (player: MatchPlayer) =>
 .hw-match {
   position: relative;
   border: 1px solid var(--line);
-  border-left: 3px solid #4c6067;
-  border-radius: 8px;
-  background: #131c20;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  background: var(--panel);
   margin-bottom: 8px;
   overflow: hidden;
 }
 .hw-match.win {
-  border-left-color: #5b9fd6;
-  background: linear-gradient(90deg, #5b9fd612, #131c20 38%);
+  border-left-color: var(--action);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--action) 11%, var(--panel)),
+    var(--panel) 38%
+  );
 }
 .hw-match.loss {
-  border-left-color: #d6787d;
-  background: linear-gradient(90deg, #d6787d12, #131c20 38%);
+  border-left-color: var(--red);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--red) 9%, var(--panel)),
+    var(--panel) 38%
+  );
 }
 .mc-overview {
   display: grid;
   grid-template-columns:
-    78px 62px minmax(196px, 1fr) minmax(168px, 0.9fr)
+    78px 62px minmax(196px, 1fr) minmax(188px, 0.9fr)
     minmax(232px, 252px) 26px;
   align-items: center;
   gap: 12px;
@@ -349,10 +372,10 @@ const isMe = (player: MatchPlayer) =>
   font-size: 14px;
 }
 .win .mc-result strong {
-  color: #7fb8e6;
+  color: var(--accent);
 }
 .loss .mc-result strong {
-  color: #e29a9e;
+  color: var(--red);
 }
 .mc-result span {
   font-size: 11px;
@@ -362,7 +385,7 @@ const isMe = (player: MatchPlayer) =>
   text-overflow: ellipsis;
 }
 .mc-result small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .mc-champion {
@@ -371,7 +394,7 @@ const isMe = (player: MatchPlayer) =>
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--secondary);
   text-align: center;
 }
@@ -388,15 +411,17 @@ const isMe = (player: MatchPlayer) =>
   min-width: 18px;
   padding: 0 3px;
   border-radius: 8px;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 15px;
   text-align: center;
-  background: #0b1114;
+  background: #263256;
+  color: white;
   border: 1px solid var(--line-strong);
 }
 .mc-stats {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   min-width: 0;
 }
 .mc-kda,
@@ -408,7 +433,7 @@ const isMe = (player: MatchPlayer) =>
 }
 .mc-kda strong,
 .mc-figure strong {
-  font-family: "Bahnschrift", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--font);
   font-size: 15px;
 }
 .mc-kda i {
@@ -417,11 +442,11 @@ const isMe = (player: MatchPlayer) =>
 }
 .mc-kda em {
   font-style: normal;
-  color: #e29a9e;
+  color: var(--red);
 }
 .mc-kda small,
 .mc-figure small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .mc-build {
@@ -435,10 +460,10 @@ const isMe = (player: MatchPlayer) =>
   gap: 3px;
 }
 .mc-items > span {
-  width: 24px;
-  height: 24px;
+  width: min(24px, calc((100% - 18px) / 7));
+  aspect-ratio: 1;
   border-radius: 4px;
-  background: #0d1417;
+  background: var(--control);
   border: 1px solid var(--line);
   overflow: hidden;
   flex-shrink: 0;
@@ -448,8 +473,7 @@ const isMe = (player: MatchPlayer) =>
   height: 100%;
 }
 .mc-items.small > span {
-  width: 22px;
-  height: 22px;
+  width: min(22px, calc((100% - 18px) / 7));
 }
 .mc-augments {
   display: flex;
@@ -461,16 +485,14 @@ const isMe = (player: MatchPlayer) =>
   max-width: 88px;
   padding: 0 5px;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #c9d4d6;
-  background: #2a353a;
-}
-.mc-augment {
+  color: var(--secondary);
+  background: var(--control);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -482,16 +504,16 @@ const isMe = (player: MatchPlayer) =>
   flex-shrink: 0;
 }
 .mc-augment.gold {
-  color: #f1dca8;
-  background: #4a3d1e;
+  color: var(--orange);
+  background: var(--orange-soft);
 }
 .mc-augment.prismatic {
-  color: #ead7ff;
-  background: #3e2d55;
+  color: var(--purple);
+  background: var(--purple-soft);
 }
 .mc-augments.small .mc-augment {
   max-width: 70px;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 14px;
 }
 .mc-teams {
@@ -524,10 +546,10 @@ const isMe = (player: MatchPlayer) =>
 }
 .mc-team button:hover:not(:disabled) {
   color: var(--text);
-  background: #ffffff0a;
+  background: var(--hover);
 }
 .mc-team button.me {
-  color: var(--gold-light);
+  color: var(--accent);
   font-weight: 600;
 }
 .mc-team button:disabled {
@@ -544,12 +566,12 @@ const isMe = (player: MatchPlayer) =>
 }
 .hw-match-toggle:hover {
   color: var(--text);
-  background: #ffffff0a;
+  background: var(--hover);
 }
 .mc-detail {
   border-top: 1px solid var(--line);
   padding: 10px 12px 12px;
-  background: #0f171a;
+  background: var(--well);
 }
 .mc-note {
   font-size: 11px;
@@ -557,7 +579,7 @@ const isMe = (player: MatchPlayer) =>
   margin: 0 0 8px;
 }
 .mc-note.error {
-  color: #e0a3a6;
+  color: var(--red);
 }
 .mc-table {
   border: 1px solid var(--line);
@@ -574,19 +596,19 @@ const isMe = (player: MatchPlayer) =>
   color: var(--muted);
 }
 .mc-table.win .mc-table-head {
-  background: #5b9fd614;
+  background: var(--accent-soft);
 }
 .mc-table.loss .mc-table-head {
-  background: #d6787d14;
+  background: var(--red-soft);
 }
 .mc-table-head strong {
   font-size: 12px;
 }
 .mc-table.win .mc-table-head strong {
-  color: #7fb8e6;
+  color: var(--accent);
 }
 .mc-table.loss .mc-table-head strong {
-  color: #e29a9e;
+  color: var(--red);
 }
 .mc-row {
   width: 100%;
@@ -604,17 +626,17 @@ const isMe = (player: MatchPlayer) =>
 .mc-row-head {
   padding-top: 4px;
   padding-bottom: 4px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 button.mc-row:hover:not(:disabled) {
-  background: #ffffff06;
+  background: var(--hover);
 }
 button.mc-row:disabled {
   cursor: default;
 }
 button.mc-row.me {
-  background: #cfb47b0d;
+  background: var(--accent-soft);
 }
 .mc-player {
   display: flex;
@@ -633,10 +655,11 @@ button.mc-row.me {
   min-width: 15px;
   padding: 0 2px;
   border-radius: 7px;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 13px;
   text-align: center;
-  background: #0b1114;
+  background: #263256;
+  color: white;
   border: 1px solid var(--line-strong);
 }
 .mc-name {
@@ -655,12 +678,12 @@ button.mc-row.me {
   margin-left: 5px;
   padding: 0 4px;
   border-radius: 3px;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--green);
-  background: #91c9b31a;
+  background: var(--green-soft);
 }
 .mc-name > small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .mc-cell {
@@ -670,11 +693,11 @@ button.mc-row.me {
   white-space: nowrap;
 }
 .mc-cell b {
-  font-family: "Bahnschrift", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--font);
   font-weight: 500;
 }
 .mc-cell small {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--muted);
 }
 .mc-bar {
@@ -682,18 +705,19 @@ button.mc-row.me {
   height: 3px;
   margin: 2px 0 1px;
   border-radius: 2px;
-  background: #ffffff10;
+  background: var(--hover);
 }
 .mc-bar i {
+  margin: 0;
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: #d6a35b;
+  background: var(--orange);
 }
-@media (max-width: 1280px) {
+@container matches (max-width: 888px) {
   .mc-overview {
     grid-template-columns:
-      70px 56px minmax(150px, 1fr) minmax(150px, 0.9fr)
+      70px 56px minmax(150px, 1fr) minmax(166px, 0.9fr)
       216px 24px;
     gap: 9px;
   }
@@ -703,13 +727,13 @@ button.mc-row.me {
   .mc-row {
     grid-template-columns:
       minmax(160px, 2fr) minmax(90px, 1fr) minmax(96px, 1fr) 58px 64px 50px
-      minmax(140px, 1.3fr);
+      minmax(144px, 1.3fr);
     gap: 7px;
   }
 }
-@media (max-width: 1100px) {
+@container matches (max-width: 750px) {
   .mc-overview {
-    grid-template-columns: 64px 52px minmax(140px, 1fr) 200px 22px;
+    grid-template-columns: 70px 52px minmax(140px, 1fr) 200px 22px;
   }
   .mc-build {
     display: none;
@@ -722,6 +746,28 @@ button.mc-row.me {
   .mc-row > :nth-child(4),
   .mc-row > :nth-child(7) {
     display: none;
+  }
+}
+@container matches (max-width: 571px) {
+  .mc-overview {
+    grid-template-columns:
+      60px 50px minmax(130px, 1fr) minmax(145px, 1.2fr)
+      22px;
+    gap: 6px;
+    padding-inline: 7px;
+  }
+  .mc-row {
+    grid-template-columns:
+      minmax(128px, 2fr) minmax(72px, 1fr) minmax(78px, 1fr)
+      53px 39px;
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  .mc-detail {
+    padding: 8px;
+  }
+  .mc-teams {
+    gap: 4px;
   }
 }
 </style>

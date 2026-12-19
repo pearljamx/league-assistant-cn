@@ -1,0 +1,142 @@
+/* 自动化页：带英雄列表的设置行 */
+.setting-row.stacked {
+  display: block;
+}
+.setting-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.setting-inline {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+.automation-view > .panel + .panel {
+  margin-top: 0;
+}
+
+/* 工具集 */
+.toolkit-view {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+.toolkit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.toolkit-view > .notice {
+  margin-bottom: 14px;
+}
+.toolkit-state {
+  font-size: 13px;
+  color: var(--secondary);
+  margin: 4px 0 10px;
+}
+.toolkit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.friend-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.friend-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.friend-list li > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.friend-list small {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.friend-dot {
+  width: 9px;
+  height: 9px;
+  margin: 0 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.friend-dot.chat {
+  background: var(--green);
+}
+.friend-dot.away,
+.friend-dot.mobile {
+  background: var(--orange);
+}
+.toolkit-signature {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.toolkit-signature input {
+  flex: 1;
+}
+
+.automation-view {
+  width: min(100%, 1240px);
+  margin-inline: auto;
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.automation-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 14px;
+}
+.automation-view .setting-row:last-child {
+  padding-bottom: 0;
+}
+.automation-view .panel-heading,
+.toolkit-panel .panel-heading {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.automation-view .panel-heading .icon-tile,
+.toolkit-panel .panel-heading .icon-tile {
+  order: -1;
+}
+.toolkit-panel .panel-heading .icon-button {
+  margin-left: auto;
+}
+.toolkit-panel .empty-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toolkit-panel input {
+  min-width: 0;
+}
+.friend-list strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container workspace (max-width:900px) {
+  .automation-view {
+    grid-template-columns: 1fr;
+  }
+  .toolkit-grid {
+    gap: 13px;
+  }
+}

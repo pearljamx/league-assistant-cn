@@ -2,7 +2,16 @@
 const { app, BrowserWindow, session, ipcMain } = require("electron");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
-app.setPath("userData", path.join(root, "artifacts/renderer-fixture-profile"));
+const appearanceMode = process.argv.includes("--appearance");
+app.setPath(
+  "userData",
+  path.join(
+    root,
+    appearanceMode
+      ? "artifacts/appearance-fixture-profile"
+      : "artifacts/renderer-fixture-profile",
+  ),
+);
 app.whenReady().then(async () => {
   session.defaultSession.webRequest.onBeforeRequest((details, done) =>
     done({ cancel: /^https?:/.test(details.url) }),
@@ -197,6 +206,16 @@ app.whenReady().then(async () => {
   for (const role of companions ? ["champion-picker", "champion-info"] : [""]) {
     const window = new BrowserWindow({
       show: false,
+      ...(appearanceMode
+        ? {
+            titleBarStyle: "hidden",
+            titleBarOverlay: {
+              height: 44,
+              color: "#f6f7fb",
+              symbolColor: "#30333e",
+            },
+          }
+        : {}),
       width: companions ? (role === "champion-picker" ? 340 : 360) : 1380,
       height: companions ? (role === "champion-picker" ? 420 : 600) : 900,
       x: companions ? (role === "champion-picker" ? 70 : 420) : undefined,

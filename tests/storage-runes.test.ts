@@ -21,6 +21,19 @@ const option = {
   subStyleId: 8100,
 };
 describe("持久化与符文页面归属", () => {
+  it("旧设置默认跟随系统，外观持久化且不影响游戏开关", async () => {
+    const store = new Storage(dir);
+    await store.initialize();
+    expect(store.getSettings().appearance).toBe("system");
+    await store.updateSettings({ appearance: "dark" });
+    const next = new Storage(dir);
+    await next.initialize();
+    expect(next.getSettings()).toEqual({ ...defaults, appearance: "dark" });
+    expect(
+      validateSettings({ appearance: "invalid" as "light" }, next.getSettings())
+        .appearance,
+    ).toBe("dark");
+  });
   it("重启后保留助手管理页面的账号归属", async () => {
     const store = new Storage(dir);
     await store.initialize();

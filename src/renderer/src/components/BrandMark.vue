@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// PEARLJAM HEX 标志：取自用户原画（resources/brand/pearljam-art.jpg）的猫脸六边形徽章，由 scripts/build-brand.mjs 生成。
+// PEARLJAM HEX 的玻璃猫图标，与 Windows 图标共用 resources/icon.svg。
 import mark from "../assets/brand-mark.png";
 import markSmall from "../assets/brand-mark-small.png";
 
@@ -31,7 +31,7 @@ withDefaults(defineProps<{ size?: number; shimmer?: boolean }>(), {
 }
 @keyframes jam-glow {
   50% {
-    filter: drop-shadow(0 0 10px #f07ab866) drop-shadow(0 0 3px #f2c76655);
+    filter: drop-shadow(0 2px 9px #556aff66);
   }
 }
 @media (prefers-reduced-motion: reduce) {

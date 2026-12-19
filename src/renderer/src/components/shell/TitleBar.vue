@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { History, Search, X, Zap } from "@lucide/vue";
+import { nextTick, ref, watch } from "vue";
+import { History, PanelLeft, Search, X } from "@lucide/vue";
 import {
   activeTab,
   closePlayerTab,
+  inGame,
   page,
   playerTabs,
   save,
@@ -11,28 +12,34 @@ import {
   state,
 } from "../../store";
 import { modeName, phaseNames } from "../../format";
-import { version as appVersion } from "../../../../../package.json";
+import { destinations } from "./navigation";
+import ToggleSwitch from "../ToggleSwitch.vue";
 
-defineEmits<{ search: [] }>();
-const titles: Record<string, string> = {
-  history: "战绩查询",
-  live: "实时对局",
-  data: "英雄数据",
-  automation: "自动化",
-  toolkit: "工具集",
-};
-const selectTab = (id: string) => (activeTab.value = id);
-const live = computed(() =>
-  ["ChampSelect", "GameStart", "InProgress", "Reconnect"].includes(
-    state.value.phase,
-  ),
-);
+defineProps<{ compact: boolean }>();
+defineEmits<{ search: []; toggleSidebar: [] }>();
+const tabs = ref<HTMLElement>();
+watch([activeTab, page], async () => {
+  await nextTick();
+  tabs.value
+    ?.querySelector(".title-tab.active")
+    ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
 </script>
-
 <template>
   <header class="title-bar">
+    <button
+      class="icon-button sidebar-toggle"
+      aria-controls="sidebar"
+      :aria-expanded="!compact"
+      :aria-label="compact ? '展开侧栏' : '收起侧栏'"
+      :title="(compact ? '展开侧栏' : '收起侧栏') + ' (Ctrl+B)'"
+      @click="$emit('toggleSidebar')"
+    >
+      <PanelLeft :size="19" />
+    </button>
     <div
       v-if="page === 'history'"
+      ref="tabs"
       class="title-tabs"
       role="tablist"
       aria-label="玩家标签"
@@ -41,9 +48,9 @@ const live = computed(() =>
         role="tab"
         :aria-selected="activeTab === 'self'"
         :class="['title-tab', { active: activeTab === 'self' }]"
-        @click="selectTab('self')"
+        @click="activeTab = 'self'"
       >
-        <History :size="13" />我的战绩
+        <History :size="15" />我的战绩
       </button>
       <div
         v-for="tab in playerTabs"
@@ -55,7 +62,7 @@ const live = computed(() =>
           class="title-tab-label"
           :aria-selected="activeTab === tab.puuid"
           :title="tab.name + '（中键关闭）'"
-          @click="selectTab(tab.puuid)"
+          @click="activeTab = tab.puuid"
           @mousedown.middle.prevent="closePlayerTab(tab.puuid)"
         >
           {{ tab.name.split("#")[0] || "公开玩家" }}
@@ -65,45 +72,36 @@ const live = computed(() =>
           :aria-label="'关闭标签 ' + tab.name"
           @click.stop="closePlayerTab(tab.puuid)"
         >
-          <X :size="12" />
+          <X :size="13" />
         </button>
       </div>
     </div>
-    <div v-else class="title-left">
-      <strong>{{ titles[page] }}</strong>
-      <span v-if="state.summoner" class="title-account"
-        >{{ state.summoner.gameName
-        }}<small v-if="state.summoner.tagLine"
-          >#{{ state.summoner.tagLine }}</small
-        ><i>·</i>{{ state.platform || "国服" }}</span
+    <h1 v-else class="title-left">{{ destinations[page].label }}</h1>
+    <div class="title-controls">
+      <span
+        v-if="state.status === 'connected' && page !== 'home'"
+        :class="['phase-badge', { live: inGame }]"
       >
-    </div>
-    <button
-      class="title-search"
-      aria-label="搜索召唤师"
-      title="搜索召唤师（Ctrl+K）"
-      @click="$emit('search')"
-    >
-      <Search :size="14" /><span>搜索召唤师 · 游戏名#标签</span
-      ><kbd>Ctrl K</kbd>
-    </button>
-    <div class="title-right">
+        <span class="status-dot"></span
+        >{{ phaseNames[state.phase] || state.phase }}
+        <template v-if="inGame"> · {{ modeName(state.mode) }}</template>
+      </span>
       <button
-        :class="['title-chip', { on: settings.autoAccept }]"
-        role="switch"
-        :aria-checked="settings.autoAccept"
-        aria-label="标题栏自动接受开关"
-        :title="settings.autoAccept ? '自动接受已开启' : '自动接受已关闭'"
-        @click="save({ autoAccept: !settings.autoAccept })"
+        class="title-search"
+        aria-label="搜索召唤师"
+        title="搜索召唤师（Ctrl+K）"
+        @click="$emit('search')"
       >
-        <Zap :size="13" />自动接受{{ settings.autoAccept ? "开" : "关" }}
+        <Search :size="16" /><span>搜索召唤师</span><kbd>Ctrl K</kbd>
       </button>
-      <span :class="['phase-badge', { live }]"
-        ><span class="status-dot"></span
-        >{{ phaseNames[state.phase] || state.phase
-        }}<template v-if="live"> · {{ modeName(state.mode) }}</template></span
-      >
-      <span class="version">v{{ appVersion }}</span>
+      <div class="title-auto">
+        自动接受
+        <ToggleSwitch
+          label="标题栏自动接受开关"
+          :checked="settings.autoAccept"
+          @change="save({ autoAccept: $event })"
+        />
+      </div>
     </div>
   </header>
 </template>

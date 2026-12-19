@@ -1,101 +1,120 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import {
-  AppWindow,
-  BarChart3,
-  History,
-  Radio,
-  Settings2,
-  Wrench,
-  Zap,
+  CircleUserRound,
+  PanelsTopLeft,
+  Settings,
+  ChevronRight,
 } from "@lucide/vue";
 import { api } from "../../api";
 import BrandMark from "../BrandMark.vue";
-import { notify, page, settings, state, type PageId } from "../../store";
+import {
+  connectionLabel,
+  inGame,
+  notify,
+  openPlayer,
+  page,
+  settings,
+  state,
+  summonerTarget,
+  updateState,
+} from "../../store";
+import { destinations, sections } from "./navigation";
 
 defineEmits<{ settings: [] }>();
-const items: { id: PageId; label: string; short: string; icon: unknown }[] = [
-  { id: "history", label: "战绩查询", short: "战绩", icon: History },
-  { id: "live", label: "实时对局", short: "对局", icon: Radio },
-  { id: "data", label: "英雄数据", short: "数据", icon: BarChart3 },
-  { id: "automation", label: "自动化", short: "自动化", icon: Zap },
-  { id: "toolkit", label: "工具集", short: "工具", icon: Wrench },
-];
-const inGame = computed(() =>
-  ["ChampSelect", "GameStart", "InProgress", "Reconnect"].includes(
-    state.value.phase,
-  ),
-);
-const connection = computed(() =>
-  state.value.status === "connected"
-    ? "国服客户端已连接"
-    : state.value.status === "searching"
-      ? "正在查找客户端"
-      : "等待客户端连接",
-);
+const name = computed(() => state.value.summoner?.gameName || "未连接");
+const accountTitle = computed(() => {
+  const player = state.value.summoner;
+  return player
+    ? player.gameName +
+        (player.tagLine ? "#" + player.tagLine : "") +
+        " · " +
+        connectionLabel.value
+    : connectionLabel.value;
+});
+function myProfile() {
+  if (state.value.summoner) openPlayer(summonerTarget(state.value.summoner));
+}
 async function openCompanions() {
   const result = await api.companionWindow("show");
   if (!result.ok) notify(result.error || "无法打开客户端小窗");
 }
 </script>
-
 <template>
-  <aside class="side-nav">
+  <aside class="side-nav" id="sidebar">
     <div class="side-brand" title="PEARLJAM HEX">
-      <BrandMark :size="26" />
+      <BrandMark :size="39" />
+      <div>
+        <strong>PEARLJAM <b>HEX</b></strong
+        ><small>英雄联盟助手</small>
+      </div>
     </div>
     <nav aria-label="主导航">
+      <section v-for="group in sections" :key="group.title" class="nav-section">
+        <h2>{{ group.title }}</h2>
+        <button
+          v-for="id in group.pages"
+          :key="id"
+          :class="['nav-item', { active: page === id }]"
+          :aria-label="destinations[id].label"
+          :aria-current="page === id ? 'page' : undefined"
+          :title="destinations[id].label"
+          @click="page = id"
+        >
+          <component :is="destinations[id].icon" :size="19" />
+          <span>{{ destinations[id].label }}</span>
+          <i
+            v-if="
+              (id === 'live' && inGame) ||
+              (id === 'automation' && settings.autoAccept)
+            "
+            class="nav-dot"
+          ></i>
+        </button>
+      </section>
       <button
-        v-for="item in items"
-        :key="item.id"
-        :class="['nav-item', { active: page === item.id }]"
-        :aria-label="item.label"
-        :aria-current="page === item.id ? 'page' : undefined"
-        :title="item.label"
-        @click="page = item.id"
-      >
-        <component :is="item.icon" :size="20" :stroke-width="1.7" /><span>{{
-          item.short
-        }}</span>
-        <i v-if="item.id === 'live' && inGame" class="nav-dot"></i>
-        <i
-          v-if="item.id === 'automation' && settings.autoAccept"
-          class="nav-dot gold"
-        ></i>
-      </button>
-    </nav>
-    <div class="side-bottom">
-      <button
-        class="side-tool"
+        class="nav-item"
         aria-label="打开客户端小窗"
         title="打开客户端小窗"
         @click="openCompanions"
       >
-        <AppWindow :size="18" :stroke-width="1.7" />
+        <PanelsTopLeft :size="19" /><span>客户端小窗</span>
       </button>
+    </nav>
+    <div class="side-bottom">
       <button
-        class="side-tool"
+        class="nav-item"
         aria-label="设置"
-        title="设置"
+        title="设置 (Ctrl+,)"
         @click="$emit('settings')"
       >
-        <Settings2 :size="18" :stroke-width="1.7" />
+        <Settings :size="19" /><span>设置</span>
+        <i
+          v-if="['available', 'ready'].includes(updateState?.status ?? '')"
+          class="nav-dot"
+        ></i>
       </button>
-      <div
-        :class="['side-avatar', state.status]"
-        :title="
-          connection +
-          (state.summoner
-            ? ' · ' +
-              state.summoner.gameName +
-              (state.summoner.tagLine ? '#' + state.summoner.tagLine : '')
-            : '')
-        "
-        role="status"
-        :aria-label="connection"
+      <button
+        class="side-profile"
+        :disabled="!state.summoner"
+        :title="accountTitle"
+        :aria-label="accountTitle"
+        @click="myProfile"
       >
-        {{ state.summoner?.gameName.slice(0, 1) || "?" }}
-      </div>
+        <span :class="['side-avatar', state.status]">
+          <template v-if="state.summoner">{{ name.slice(0, 1) }}</template>
+          <CircleUserRound v-else :size="26" :stroke-width="1.65" />
+        </span>
+        <span class="profile-copy">
+          <strong>{{ state.summoner ? name : "国服客户端" }}</strong>
+          <small role="status">{{
+            state.summoner
+              ? (state.platform || "国服") + " · Lv." + state.summoner.level
+              : connectionLabel
+          }}</small>
+        </span>
+        <ChevronRight v-if="state.summoner" :size="15" />
+      </button>
     </div>
   </aside>
 </template>

@@ -5,6 +5,7 @@ import type { Settings } from "../shared/types";
 import { autoSelectDefaults } from "./auto-select";
 
 export const defaults: Settings = {
+  appearance: "system",
   autoAccept: false,
   acceptDelayMs: 1000,
   band: "all",
@@ -108,6 +109,8 @@ export function validateSettings(
   base: Settings,
 ): Settings {
   const next = { ...base };
+  if (["system", "light", "dark"].includes(patch.appearance ?? ""))
+    next.appearance = patch.appearance!;
   for (const key of [
     "autoAccept",
     "autoRecognize",

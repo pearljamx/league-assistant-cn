@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { Swords, Zap } from "@lucide/vue";
 import { save, settings } from "../store";
+import ToggleSwitch from "../components/ToggleSwitch.vue";
 import ChampionListEditor from "../components/ChampionListEditor.vue";
 import type { AutoSelectSettings } from "../../../shared/types";
 
@@ -48,23 +49,18 @@ const toggles = [
           <h2>游戏流程</h2>
           <p>由你决定何时启用；阶段变化或断开连接时取消待执行操作</p>
         </div>
-        <Zap :size="20" class="gold-icon" />
+        <span class="icon-tile blue"><Zap :size="20" /></span>
       </div>
       <div class="setting-row">
         <div>
           <strong>自动接受对局</strong>
           <p>客户端出现接受提示后执行，仅处理当前确认。默认关闭。</p>
         </div>
-        <button
-          class="switch"
-          :class="{ on: settings.autoAccept }"
-          role="switch"
-          :aria-checked="settings.autoAccept"
-          aria-label="自动接受对局"
-          @click="save({ autoAccept: !settings.autoAccept })"
-        >
-          <span></span>
-        </button>
+        <ToggleSwitch
+          label="自动接受对局"
+          :checked="settings.autoAccept"
+          @change="save({ autoAccept: $event })"
+        />
       </div>
       <div class="setting-row">
         <div>
@@ -80,28 +76,21 @@ const toggles = [
             })
           "
         >
-          <option v-for="n in 10" :key="n" :value="n * 1000">
-            {{ n }} 秒
-          </option>
+          <option v-for="n in 10" :key="n" :value="n * 1000">{{ n }} 秒</option>
         </select>
       </div>
       <div class="setting-row">
         <div>
           <strong>自动匹配</strong>
           <p>
-            你是房主且满足下方条件时，倒计时后开始匹配；条件暂不满足会等待，结算自动回房后同样生效。手动取消匹配或拒绝确认回到大厅后，本轮不再自动排队。默认关闭。
+            仅房主生效。满足下方条件后倒计时匹配，自动回房后同样生效。手动取消或拒绝对局后，本轮不再自动排队。
           </p>
         </div>
-        <button
-          class="switch"
-          :class="{ on: settings.autoMatch }"
-          role="switch"
-          :aria-checked="!!settings.autoMatch"
-          aria-label="自动匹配"
-          @click="save({ autoMatch: !settings.autoMatch })"
-        >
-          <span></span>
-        </button>
+        <ToggleSwitch
+          label="自动匹配"
+          :checked="!!settings.autoMatch"
+          @change="save({ autoMatch: $event })"
+        />
       </div>
       <div class="setting-row">
         <div>
@@ -119,9 +108,7 @@ const toggles = [
             })
           "
         >
-          <option v-for="n in 30" :key="n" :value="n * 1000">
-            {{ n }} 秒
-          </option>
+          <option v-for="n in 30" :key="n" :value="n * 1000">{{ n }} 秒</option>
         </select>
       </div>
       <div class="setting-row">
@@ -148,61 +135,45 @@ const toggles = [
           <strong>等待被邀请者回应</strong>
           <p>有未回应的邀请时暂不自动匹配。</p>
         </div>
-        <button
-          class="switch"
-          :class="{ on: settings.autoMatchWaitInvites !== false }"
-          role="switch"
-          :aria-checked="settings.autoMatchWaitInvites !== false"
-          aria-label="等待被邀请者回应"
-          @click="
-            save({ autoMatchWaitInvites: settings.autoMatchWaitInvites === false })
-          "
-        >
-          <span></span>
-        </button>
+        <ToggleSwitch
+          label="等待被邀请者回应"
+          :checked="settings.autoMatchWaitInvites !== false"
+          @change="save({ autoMatchWaitInvites: $event })"
+        />
       </div>
       <div class="setting-row">
         <div>
           <strong>结算时自动跳过点赞</strong>
           <p>点赞投票出现约 1 秒后直接跳过，不给任何人点赞。默认关闭。</p>
         </div>
-        <button
-          class="switch"
-          :class="{ on: settings.autoSkipHonor }"
-          role="switch"
-          :aria-checked="!!settings.autoSkipHonor"
-          aria-label="结算时自动跳过点赞"
-          @click="save({ autoSkipHonor: !settings.autoSkipHonor })"
-        >
-          <span></span>
-        </button>
+        <ToggleSwitch
+          label="结算时自动跳过点赞"
+          :checked="!!settings.autoSkipHonor"
+          @change="save({ autoSkipHonor: $event })"
+        />
       </div>
       <div class="setting-row">
         <div>
           <strong>结算后自动回到房间</strong>
-          <p>对局结算页出现后约 2 秒回到原房间，可与自动匹配组成连续排队。默认关闭。</p>
+          <p>
+            对局结算页出现后约 2
+            秒回到原房间，可与自动匹配组成连续排队。默认关闭。
+          </p>
         </div>
-        <button
-          class="switch"
-          :class="{ on: settings.autoPlayAgain }"
-          role="switch"
-          :aria-checked="!!settings.autoPlayAgain"
-          aria-label="结算后自动回到房间"
-          @click="save({ autoPlayAgain: !settings.autoPlayAgain })"
-        >
-          <span></span>
-        </button>
+        <ToggleSwitch
+          label="结算后自动回到房间"
+          :checked="!!settings.autoPlayAgain"
+          @change="save({ autoPlayAgain: $event })"
+        />
       </div>
     </section>
     <section class="panel settings-panel">
       <div class="panel-heading">
         <div>
           <h2>自动选人与禁用</h2>
-          <p>
-            全部默认关闭。未打开“自动锁定”时只预选/预禁，最终确认仍由你在客户端完成
-          </p>
+          <p>默认全部关闭。未开启自动锁定时，只预选或预禁。</p>
         </div>
-        <Swords :size="20" class="gold-icon" />
+        <span class="icon-tile purple"><Swords :size="20" /></span>
       </div>
       <div v-for="item in toggles" :key="item.key" class="setting-row stacked">
         <div class="setting-row-head">
@@ -210,16 +181,11 @@ const toggles = [
             <strong>{{ item.name }}</strong>
             <p>{{ item.hint }}</p>
           </div>
-          <button
-            class="switch"
-            :class="{ on: auto[item.key] }"
-            role="switch"
-            :aria-checked="auto[item.key]"
-            :aria-label="item.name"
-            @click="patch({ [item.key]: !auto[item.key] })"
-          >
-            <span></span>
-          </button>
+          <ToggleSwitch
+            :label="item.name"
+            :checked="auto[item.key]"
+            @change="patch({ [item.key]: $event })"
+          />
         </div>
         <ChampionListEditor
           :model-value="auto[(item.key + 'Champions') as 'pickChampions']"
@@ -250,20 +216,15 @@ const toggles = [
             <option :value="5000">5 秒</option>
             <option :value="10000">10 秒</option>
           </select>
-          <button
-            class="switch"
-            :class="{ on: auto.lock }"
-            role="switch"
-            :aria-checked="auto.lock"
-            aria-label="自动锁定"
-            @click="patch({ lock: !auto.lock })"
-          >
-            <span></span>
-          </button>
+          <ToggleSwitch
+            label="自动锁定"
+            :checked="auto.lock"
+            @change="patch({ lock: $event })"
+          />
         </div>
       </div>
       <p class="automation-note">
-        助手不会代为发起排队，也不会自动购买装备或替你点击强化。
+        只有开启自动匹配后，助手才会在条件满足时自动排队。购买装备与选择强化仍由你操作。
       </p>
     </section>
   </section>

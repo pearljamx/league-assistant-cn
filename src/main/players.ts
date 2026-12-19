@@ -1,4 +1,5 @@
 import type { Storage } from "./storage";
+import { publicPuuid } from "../shared/public-identity";
 import type {
   EncounterGame,
   EncounterSummary,
@@ -15,8 +16,6 @@ const encountersKey = (platform: string | null, owner: string) =>
 const maxPlayers = 3000;
 const maxGamesPerPlayer = 30;
 export const playerTags: PlayerTag[] = ["good", "watch", "avoid", "friend"];
-const publicPuuid = (value: string) =>
-  /^[\w-]{1,128}$/.test(value) && !/^0+$/.test(value.replace(/-/g, ""));
 
 type EncounterBook = Record<string, { name: string; games: EncounterGame[] }>;
 
@@ -110,7 +109,25 @@ export class PlayerStore {
             games: [],
           });
           if (player.name) entry.name = player.name;
-          if (entry.games.some((game) => game.matchId === match.id)) continue;
+          const { win, kills, deaths, assists } = player;
+          const theirScore =
+            !player.scoreIncomplete &&
+            typeof win === "boolean" &&
+            [kills, deaths, assists].every(
+              (value) => Number.isSafeInteger(value) && value >= 0,
+            )
+              ? { win, kills, deaths, assists }
+              : undefined;
+          const existing = entry.games.find(
+            (game) => game.matchId === match.id,
+          );
+          if (existing) {
+            if (theirScore && !existing.theirScore) {
+              existing.theirScore = theirScore;
+              changed = true;
+            }
+            continue;
+          }
           entry.games.push({
             matchId: match.id,
             date: match.date,
@@ -120,6 +137,7 @@ export class PlayerStore {
             win: self.win,
             myChampionId: self.championId,
             theirChampionId: player.championId,
+            theirScore,
           });
           entry.games.sort((a, b) => b.date.localeCompare(a.date));
           entry.games.splice(maxGamesPerPlayer);

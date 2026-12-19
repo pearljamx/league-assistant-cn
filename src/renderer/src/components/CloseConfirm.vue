@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { LogOut, Minimize2 } from "@lucide/vue";
 import { api } from "../api";
+import { vDialog } from "./dialog";
 import { notify, save } from "../store";
 
 const emit = defineEmits<{ close: [] }>();
@@ -17,6 +18,8 @@ async function choose(action: "tray" | "quit") {
 <template>
   <div class="modal-backdrop" @click.self="$emit('close')">
     <section
+      v-dialog
+      @keydown.esc.stop="$emit('close')"
       class="modal close-modal"
       role="dialog"
       aria-modal="true"

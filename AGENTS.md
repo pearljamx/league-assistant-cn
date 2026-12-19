@@ -23,6 +23,8 @@
 - 客户端小窗：#champion-picker 为 Mini 窗（客户端连接即显示），#champion-info 为仅选人阶段的「英雄推荐」窗（海克斯模式默认显示带评级的强化推荐）；两窗可拖边缘调整大小，尺寸和拖动后的位置都会记住（位置不在任何屏幕内时退回贴靠，设置可恢复自动贴靠），自动出现不抢焦点，进入游戏/断线隐藏。备选席与本人英雄卡片合并显示，点头像即直接换：卡片阶段点卡片即完成选择，备选席直接交换，队友留下的英雄在卡片阶段只显示“稍后可换”；峡谷本人回合只预选不锁定；右键只查看。不在真实客户端做自动测试写。
 - 自动选人/禁用/抢备选席与自动锁定全部默认关闭；只处理本人进行中的回合，不覆盖用户自己预选的英雄，写入前重读会话，每步只尝试一次。工具集操作只在用户点击时执行。不在真实客户端自动测试这些写操作，用 tests/auto-select、tests/toolkit 与隔离 fixture 验证。
 - 实时/历史玩家详情仅按公开 PUUID 或完整 Riot ID 查询；不得按英雄或位置猜身份。实时列表、资料和评分的返回都核对账号/大区/阶段，旧请求不得回滚新选择。
+- 公开 Riot ID 精确复核名字和标签，身份工具在 src/shared/public-identity.ts。401/403 不走过期缓存。本人记录中的“与你同局”独立显示，缺项不补造，不混入公开战绩、复制或聊天。
+- 界面和猫形象见 [docs/ui-design.md](docs/ui-design.md)。主窗及双小窗共用 theme.css，跟随系统、浅色和深色均需检查。只改外观时不要重启识别或自动操作。图标源为 resources/icon.svg，修改后执行 `npm run brand:build`。
 - Hexdata 直连等待正式接入资料；其 match-report 接口对脚本返回 403 web_lookup_only，不得借登录态、Cookie 或页面注入代查。只提供官方查询窗（复制游戏 ID）、只读记录用户在该窗口自己查询得到的 match-report 结果（标注“官网查询”与日期，不发起/重放请求、不读 Cookie 或令牌）与本机手动记录，不用其他来源的分数替代。
 - 自动匹配/结算自动回房默认关闭；自动匹配只在本人为房主的大厅、条件满足（可开始、人数≥autoMatchMinMembers、autoMatchWaitInvites 时无未回应邀请）后倒计时，不满足就等待并在 Mini 窗显示原因（回房后房间未就绪也不放弃本轮），每轮只真正发起一次；取消匹配或拒绝确认回到大厅不自动再排。Mini 窗可直接改接受/匹配秒数与最少人数。狂暴切换仅大乱斗备选席、用户开启，约 0.1 秒一换（每轮一次会话读取 + 一次交换），离开选人/断线/换号即停，连续 5 秒无成功自动停止。
 - 结算跳过点赞默认关闭，只提交 OPT_OUT，从不替用户点赞。选人发战绩只发到 championSelect 会话（本队可见）、用户点击才发；对局中只复制，不模拟键盘发游戏内聊天。
@@ -50,6 +52,7 @@
 - `npm run typecheck` 类型检查；`npm test` 单元与集成测试。
 - `npm run test:companions`、`npm run test:history` 与 `npm run test:live` 使用断网合成服务验证跨窗、玩家详情和十人实时版面，不向真实客户端写入；它们加载 out/，改动界面后先 `npm run build`。
 - `npm run build:win` 构建 Windows 安装版和便携版。
+- `npm run test:appearance` 在 build 后验证外观、快捷键和带 Windows 标题栏的不同尺寸。仅做本机预览时，OCR 构建后运行 `npm run build:preview` 和 `npm run test:preview`，预览包在 dist/ui-preview，保留 dist 原发布文件。
 - OCR 的构建与测试见 README；运行用户无需单独安装 Python。
 - Windows 打包前运行 `npm run ocr:build`；`build:win` 会验证 OCR 健康状态、收集软件许可，生成 Setup.exe、Portable.exe 和 SHA256SUMS。
 - 打包验证：`npm run test:portable`；安装/卸载烟测用 `scripts/smoke-installer.ps1`，必须保留已有安装与快捷方式的拒绝覆盖检查。

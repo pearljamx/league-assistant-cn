@@ -212,6 +212,8 @@ export interface LiveGame {
   updatedAt: string;
 }
 export interface MatchPlayer {
+  /** 上游未提供完整胜负或 K/D/A 时，不能将兼容字段的默认值用作实绩。 */
+  scoreIncomplete?: boolean;
   puuid: string;
   name: string;
   championId: number;
@@ -370,6 +372,8 @@ export interface EncounterGame {
   win: boolean;
   myChampionId: number;
   theirChampionId: number;
+  /** 本人战绩中直接可见的数据。旧记录或缺项时不推算胜负、K/D/A。 */
+  theirScore?: Pick<MatchPlayer, "win" | "kills" | "deaths" | "assists">;
 }
 export interface EncounterSummary {
   puuid: string;
@@ -384,6 +388,8 @@ export interface Catalog {
   version: string | null;
 }
 export interface Settings {
+  /** 只影响助手的外观，游戏内标注始终使用高对比度配色。 */
+  appearance?: "system" | "light" | "dark";
   autoAccept: boolean;
   acceptDelayMs: number;
   band: Band;

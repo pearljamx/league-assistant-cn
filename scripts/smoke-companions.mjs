@@ -39,7 +39,9 @@ try {
   await picker.getByRole("button", { name: "开始匹配", exact: true }).click();
   await expect(picker.locator(".mini-status")).toContainText("正在匹配对局");
   await expect(picker.locator(".mini-status")).toContainText("预计 01:35");
-  await expect(picker.locator(".match-button.cancel")).toContainText("取消匹配");
+  await expect(picker.locator(".match-button.cancel")).toContainText(
+    "取消匹配",
+  );
   await picker.screenshot({
     path: "artifacts/screenshots/companion-matchmaking-fixture.png",
   });
@@ -53,7 +55,9 @@ try {
     picker.getByRole("switch", { name: "自动匹配", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
   await picker.getByRole("switch", { name: "自动匹配", exact: true }).click();
-  report.checks.push("Mini 窗开始/取消匹配只在用户点击时调用，自动匹配开关可切换");
+  report.checks.push(
+    "Mini 窗开始/取消匹配只在用户点击时调用，自动匹配开关可切换",
+  );
   await picker.getByRole("button", { name: "记录", exact: true }).click();
   await picker.getByLabel("官网查到的海斗分").fill("1580");
   await picker.getByLabel("官网查到的海斗分").press("Enter");
@@ -179,12 +183,16 @@ try {
     "伤害 -5%",
     "承伤 +5%",
   ]);
-  await expect(info.locator(".companion-hero-heading .balance-chip")).toHaveCount(2);
+  await expect(
+    info.locator(".companion-hero-heading .balance-chip"),
+  ).toHaveCount(2);
   await picker.locator(".stats-button").click();
   await expect
     .poll(() => picker.evaluate(() => window.rendererFixture.toolCalls()))
     .toContain("team-stats:send");
-  await expect(picker.locator(".companion-success")).toContainText("已发送 1 名队友");
+  await expect(picker.locator(".companion-success")).toContainText(
+    "已发送 1 名队友",
+  );
   report.checks.push("选人阶段显示大乱斗平衡调整，发战绩按钮只在点击时调用");
   await picker.locator(".berserk-button").click();
   await expect(picker.locator(".berserk-button")).toHaveText("狂暴中");
@@ -330,6 +338,33 @@ try {
   await picker.screenshot({
     path: "artifacts/screenshots/companion-mini-lobby-fixture.png",
   });
+  await picker.evaluate(() =>
+    window.assistant.saveSettings({ appearance: "dark" }),
+  );
+  for (const [role, window] of [
+    ["mini", picker],
+    ["info", info],
+  ]) {
+    await expect(window.locator("html")).toHaveAttribute(
+      "data-appearance",
+      "dark",
+    );
+    await window.screenshot({
+      path: "artifacts/screenshots/companion-" + role + "-dark.png",
+    });
+  }
+  await info.evaluate(() =>
+    window.assistant.saveSettings({ appearance: "light" }),
+  );
+  await expect(picker.locator("html")).toHaveAttribute(
+    "data-appearance",
+    "light",
+  );
+  await expect(info.locator("html")).toHaveAttribute(
+    "data-appearance",
+    "light",
+  );
+  report.checks.push("Mini 和英雄推荐收到同一份外观设置，浅色、深色双向同步");
   await picker.getByRole("button", { name: "收起弹窗", exact: true }).click();
   await info.getByRole("button", { name: "打开工作台", exact: true }).click();
   await expect

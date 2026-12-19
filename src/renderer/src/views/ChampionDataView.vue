@@ -38,6 +38,7 @@ import {
 import SourceBadge from "../components/SourceBadge.vue";
 import ChampionIcon from "../components/ChampionIcon.vue";
 import EquipmentRow from "../components/EquipmentRow.vue";
+import { vDialog } from "../components/dialog";
 import type {
   AramggAugment,
   AramggChampion,
@@ -431,6 +432,7 @@ defineExpose({ refresh });
           v-for="mode in modes"
           :key="mode.id"
           :class="{ active: settings.mode === mode.id }"
+          :aria-pressed="settings.mode === mode.id"
           @click="save({ mode: mode.id })"
         >
           {{ mode.name }}
@@ -1182,6 +1184,8 @@ defineExpose({ refresh });
     >
       <section
         class="modal rune-modal"
+        v-dialog
+        @keydown.esc.stop="runePreview = null"
         role="dialog"
         aria-modal="true"
         aria-label="符文方案预览"

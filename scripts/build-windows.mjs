@@ -12,6 +12,9 @@ const child = spawn(
     "--x64",
     "--publish",
     "never",
+    ...(process.argv.includes("--preview")
+      ? ["--config.directories.output=dist/ui-preview"]
+      : []),
   ],
   {
     stdio: "inherit",

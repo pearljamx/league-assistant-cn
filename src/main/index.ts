@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   clipboard,
   ipcMain,
+  nativeTheme,
   net,
   shell,
   globalShortcut,
@@ -49,6 +50,11 @@ import { AramggProvider } from "./providers/aramgg";
 import { AramggSources, PublicAramggProvider } from "./providers/aramgg-public";
 import { AramBalanceProvider } from "./providers/aram-balance";
 import { statsLine, summarize } from "./team-stats";
+import {
+  completeRiotId,
+  publicPuuid,
+  verifiedPuuid,
+} from "../shared/public-identity";
 import { Updater } from "./updater";
 import {
   parseMatchReport,
@@ -160,6 +166,26 @@ else {
       setPublicFetcher(net.fetch.bind(net) as typeof fetch);
       const storage = new Storage(join(app.getPath("userData"), "local"));
       await storage.initialize();
+      // 只给助手窗口配色，独立的外部网页继续跟随系统。
+      function windowPalette() {
+        const appearance = storage.getSettings().appearance ?? "system";
+        const dark =
+          appearance === "system"
+            ? nativeTheme.shouldUseDarkColors
+            : appearance === "dark";
+        return {
+          color: dark ? "#17181e" : "#f6f7fb",
+          symbolColor: dark ? "#e1e4ee" : "#30333e",
+          height: 44,
+        };
+      }
+      function syncWindowPalette() {
+        const palette = windowPalette();
+        mainWindow?.setTitleBarOverlay(palette);
+        for (const window of [mainWindow, pickerWindow, infoWindow])
+          if (window && !window.isDestroyed())
+            window.setBackgroundColor(palette.color);
+      }
       client = new Client(storage);
       const companions = new CompanionController();
       const readyCompanions = new Set<CompanionRole>();
@@ -256,6 +282,7 @@ else {
         matchId = z.string().regex(/^\d{1,20}$/);
       const settingsPatch = z
         .object({
+          appearance: z.enum(["system", "light", "dark"]).optional(),
           autoAccept: z.boolean().optional(),
           acceptDelayMs: z.number().int().min(1000).max(10000).optional(),
           autoMatch: z.boolean().optional(),
@@ -341,12 +368,25 @@ else {
         const settings = await storage.updateSettings(
           parsed as Partial<Settings>,
         );
+        if (parsed.appearance !== undefined) {
+          syncWindowPalette();
+          if (Object.keys(parsed).length === 1) {
+            // 切换外观不能重置 OCR，也不应触发选人、匹配或弹窗重新贴靠。
+            broadcast("assistant:settings", settings);
+            return settings;
+          }
+        }
         client.updateAutomation();
         if (parsed.companionPosition === null) repositionCompanions();
         // 只改显示来源或关闭方式时保留当前三选一识别结果。
         if (
           !Object.keys(parsed).every((key) =>
-            ["hexSource", "closeAction", "companionPosition"].includes(key),
+            [
+              "hexSource",
+              "closeAction",
+              "companionPosition",
+              "appearance",
+            ].includes(key),
           )
         )
           recognition.settingsChanged();
@@ -386,12 +426,23 @@ else {
             (champion) => [champion.id, champion.name],
           ),
         );
-        let targets: { puuid: string | null; label: string }[];
+        const isCurrent = () =>
+          client.state.status === "connected" &&
+          client.state.summoner?.puuid === owner &&
+          client.state.platform === platform &&
+          client.state.phase === phase &&
+          client.state.mode === mode &&
+          client.sessionGeneration === generation;
+        let targets: {
+          puuid: string | null;
+          label: string;
+          riotId?: string | null;
+        }[];
         if (phase === "ChampSelect") {
           targets = client.selection.members
             .filter((member) => member.puuid !== owner)
             .map((member, index) => ({
-              puuid: member.puuid,
+              puuid: publicPuuid(member.puuid),
               label:
                 [names.get(member.championId), member.name]
                   .filter(Boolean)
@@ -412,6 +463,9 @@ else {
             )
             .map((player) => ({
               puuid: player.identityHidden ? null : player.puuid,
+              riotId: player.identityHidden
+                ? null
+                : completeRiotId(player.riotId),
               label: [
                 player.teamId === team ? "友" : "敌",
                 names.get(player.championId),
@@ -429,12 +483,22 @@ else {
           throw new AppError("没有可汇总的玩家。", "STATS_EMPTY");
         const lines = await Promise.all(
           targets.slice(0, 9).map(async (target) => {
-            if (!target.puuid) return `${target.label.slice(0, 40)}：身份隐藏`;
+            if (!target.puuid && !target.riotId)
+              return `${target.label.slice(0, 40)}：身份隐藏`;
             try {
-              const page = await history.history(target.puuid, 0);
+              if (!isCurrent()) return statsLine(target.label, null, mode);
+              let puuid = target.puuid;
+              if (!puuid && target.riotId)
+                puuid = verifiedPuuid(
+                  target.riotId,
+                  await client.findSummoner(target.riotId),
+                );
+              if (!puuid || !isCurrent())
+                return statsLine(target.label, null, mode);
+              const page = await history.history(puuid, 0);
               return statsLine(
                 target.label,
-                summarize(page.matches, target.puuid, mode),
+                summarize(page.matches, puuid, mode),
                 mode,
               );
             } catch {
@@ -442,12 +506,7 @@ else {
             }
           }),
         );
-        if (
-          client.state.summoner?.puuid !== owner ||
-          client.state.platform !== platform ||
-          client.state.phase !== phase ||
-          client.sessionGeneration !== generation
-        )
+        if (!isCurrent())
           throw new AppError("账号或对局阶段已变化，请重试。", "STALE_ACCOUNT");
         if (action === "copy") clipboard.writeText(lines.join("\n"));
         else await client.sendChampSelectChat(lines);
@@ -610,9 +669,20 @@ else {
       handle("player-note-delete", (value) =>
         players.deleteNote(id.parse(value)),
       );
-      handle("encounters", (value) => {
+      handle("encounters", async (value) => {
         const { owner, platform } = currentOwner();
-        return players.encounters(owner, platform, id.parse(value));
+        const result = await players.encounters(
+          owner,
+          platform,
+          id.parse(value),
+        );
+        const current = currentOwner();
+        if (current.owner !== owner || current.platform !== platform)
+          throw new AppError(
+            "账号或大区已变化，请重新读取同局记录。",
+            "ACCOUNT_CHANGED",
+          );
+        return result;
       });
       // API Key 只进不出：界面只能写入或清除，状态里只返回末 4 位。
       handle("aramgg-status", () => aramgg.status());
@@ -840,20 +910,20 @@ else {
         height: 900,
         minWidth: 1040,
         minHeight: 700,
-        backgroundColor: "#0d1215",
+        backgroundColor: windowPalette().color,
         title: "PEARLJAM HEX",
         icon: join(root, "resources/icon.png"),
         autoHideMenuBar: true,
         // 自定义标题栏：保留 Windows 原生最小化/最大化/关闭按钮与贴靠布局。
         titleBarStyle: "hidden",
-        titleBarOverlay: {
-          color: "#0f171a",
-          symbolColor: "#a9b6b9",
-          height: 40,
-        },
+        titleBarOverlay: windowPalette(),
         show: false,
         webPreferences,
       });
+      nativeTheme.on("updated", syncWindowPalette);
+      mainWindow.once("closed", () =>
+        nativeTheme.off("updated", syncWindowPalette),
+      );
       mainWindow.on("ready-to-show", () => mainWindow?.show());
       mainWindow.on("close", (event) => {
         if (quitting) return;
@@ -910,7 +980,7 @@ else {
           show: false,
           skipTaskbar: true,
           alwaysOnTop: true,
-          backgroundColor: "#10181b",
+          backgroundColor: windowPalette().color,
           title:
             role === "picker"
               ? "Mini · PEARLJAM HEX"
@@ -1000,7 +1070,7 @@ else {
         updateCompanionWindows();
       };
       tray = createTray(
-        join(root, "resources/icon.png"),
+        join(root, "resources/tray.png"),
         storage.getSettings(),
         {
           show: showMain,

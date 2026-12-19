@@ -1,1 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect x="8" y="8" width="240" height="240" rx="52" fill="#142024"/><path d="M128 30 212 78v96l-84 50-84-50V78Z" fill="#1c2d30" stroke="#cfb47b" stroke-width="5"/><g fill="none" stroke="#dfc898" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter"><path d="m82 67 81 99m-13-2 16-15M174 67l-81 99m13-2-16-15"/><path d="m77 67 4 22m93-22-4 22"/></g><path d="m128 191 7 10-7 10-7-10Z" fill="#cfb47b"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>PEARLJAM HEX</title>
+  <defs>
+    <linearGradient id="sky" x2=".86" y2="1">
+      <stop stop-color="#75d8ff"/><stop offset=".38" stop-color="#307aff"/>
+      <stop offset=".68" stop-color="#5346ed"/><stop offset="1" stop-color="#994dfc"/>
+    </linearGradient>
+    <radialGradient id="water" cx="0" cy="1" r=".9">
+      <stop stop-color="#5ae8ff"/><stop offset=".56" stop-color="#1686ff" stop-opacity=".68"/><stop offset="1" stop-color="#365dfc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="violet" cx="1" cy=".9" r=".65">
+      <stop stop-color="#ffabef"/><stop offset=".55" stop-color="#be79ff" stop-opacity=".66"/><stop offset="1" stop-color="#784aff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x2=".25" y2="1">
+      <stop stop-color="white" stop-opacity=".92"/><stop offset=".44" stop-color="#b6e8ff" stop-opacity=".14"/>
+      <stop offset=".78" stop-color="#ead6ff" stop-opacity=".3"/><stop offset="1" stop-color="white" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="shine" x1=".1" y1=".05" x2=".45" y2="1">
+      <stop stop-color="white" stop-opacity=".55"/><stop offset=".66" stop-color="white" stop-opacity=".05"/><stop offset="1" stop-color="white" stop-opacity=".23"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x1=".37" y1=".24" x2=".52" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".62" stop-color="#f2f8ff"/><stop offset=".94" stop-color="#cce0ff"/><stop offset="1" stop-color="#dbe0ff"/>
+    </linearGradient>
+    <linearGradient id="tabby" x1=".28" y1=".12" x2=".72" y2="1">
+      <stop stop-color="#897567"/><stop offset=".45" stop-color="#ba9171"/><stop offset=".9" stop-color="#eed0ac"/>
+    </linearGradient>
+    <linearGradient id="ear" x2=".3" y2="1">
+      <stop stop-color="#db908f"/><stop offset="1" stop-color="#f8d6d1"/>
+    </linearGradient>
+    <linearGradient id="jade" x2=".3" y2="1">
+      <stop stop-color="#37766f"/><stop offset=".85" stop-color="#b1e68a"/>
+    </linearGradient>
+    <linearGradient id="nose" x2=".2" y2="1">
+      <stop stop-color="#ffa8ad"/><stop offset="1" stop-color="#e16b84"/>
+    </linearGradient>
+    <filter id="depth" x="-.35" y="-.35" width="1.7" height="1.8">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#171d99" flood-opacity=".5"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#2a2595" flood-opacity=".36"/>
+    </filter>
+    <path id="base" d="M128 4C183 4 209 4 230 25S252 73 252 128 251 210 230 231 183 252 128 252 46 251 25 230 4 183 4 128 4 46 25 25 73 4 128 4Z"/>
+    <clipPath id="clip"><use href="#base"/></clipPath>
+    <path id="face" d="M48 112C45 93 44 61 52 49Q58 40 69 45Q89 53 106 71Q128 66 150 71Q167 53 187 45Q198 40 204 49C212 61 211 93 208 112C216 124 219 137 217 151C213 187 171 207 128 207C85 207 43 187 39 151C37 137 40 124 48 112Z"/>
+    <path id="inner" d="M61 98Q57 67 63 60Q71 60 92 79Q74 85 61 98Z"/>
+    <clipPath id="face-clip"><use href="#face"/></clipPath>
+    <g id="fur">
+      <path fill="url(#tabby)" d="M28 28H132C108 86 127 112 102 137C89 152 61 159 32 157Z"/>
+      <g id="stripes" fill="#604f4e">
+        <path d="M84 56C85 77 97 92 110 99C102 82 102 72 101 65Z"/>
+        <path d="M26 116C39 117 58 125 66 135C53 133 37 130 26 126Z"/>
+        <path d="M24 139Q42 137 60 147Q46 151 30 151Z"/>
+      </g>
+    </g>
+    <g id="eye" transform="rotate(-10 89 130)">
+      <ellipse cx="89" cy="130" rx="19" ry="21" fill="url(#jade)" stroke="#2c2635" stroke-width="4"/>
+      <ellipse cx="91" cy="130" rx="11.7" ry="18" fill="#142438"/>
+      <g id="glints" fill="#fff">
+        <circle cx="83" cy="121" r="4.9"/>
+        <circle cx="97" cy="139" r="2" fill-opacity=".8"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#base" fill="url(#sky)"/>
+  <use href="#base" fill="url(#water)"/>
+  <use href="#base" fill="url(#violet)"/>
+  <g clip-path="url(#clip)">
+    <path fill="url(#shine)" d="M-4 151C49 100 160 128 259 50V-5H-4Z"/>
+    <path fill="#bceaff" fill-opacity=".18" d="M-4 192C75 265 197 187 260 138V260H-4Z"/>
+    <path fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" d="M-4 192C75 265 197 187 260 138"/>
+  </g>
+  <use href="#base" transform="translate(3.2 3.2) scale(.975)" fill="none" stroke="url(#edge)" stroke-width="3.5"/>
+  <use href="#face" fill="url(#porcelain)" stroke="url(#edge)" stroke-width="3.5" filter="url(#depth)"/>
+  <g clip-path="url(#face-clip)">
+    <use href="#fur"/><use href="#fur" transform="translate(256 0) scale(-1 1)"/>
+  </g>
+  <g id="details">
+    <use href="#inner" fill="url(#ear)"/><use href="#inner" fill="url(#ear)" transform="translate(256 0) scale(-1 1)"/>
+    <path fill="white" fill-opacity=".65" d="M52 162C71 173 94 166 108 153C120 142 136 142 148 153C162 166 185 173 204 162C183 207 74 207 52 162Z"/>
+  </g>
+  <use href="#face" fill="none" stroke="url(#edge)" stroke-width="3.2"/>
+  <use href="#eye"/><use href="#eye" transform="translate(256 0) scale(-1 1)"/>
+  <path id="smile" fill="none" stroke="#514055" stroke-width="5.3" stroke-linecap="round" d="M128 157V163C128 174 114 177 109 168M128 163C128 174 142 177 147 168"/>
+  <path fill="url(#nose)" d="M118 147Q128 143 138 147C145 150 132 161 128 161S111 150 118 147Z"/>
+</svg>

@@ -42,7 +42,14 @@ const settings: Settings = {
 const preview: AssistantApi = {
   getState: async () => ({ ok: true, data: state }),
   getSettings: async () => ({ ok: true, data: settings }),
-  saveSettings: unavailable,
+  // 浏览器预览只允许在当前页面预览配色，所有游戏操作仍需桌面版。
+  saveSettings: async (patch) => {
+    if (patch.appearance && Object.keys(patch).length === 1) {
+      settings.appearance = patch.appearance;
+      return { ok: true, data: { ...settings } };
+    }
+    return unavailable();
+  },
   getCatalog: async () => ({
     ok: true,
     data: { champions: [], items: {}, perks: {}, version: null },

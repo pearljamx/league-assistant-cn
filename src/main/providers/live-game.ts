@@ -2,26 +2,26 @@ import type { Client } from "../client";
 import { jsonRequest } from "../http";
 import { AppError } from "../errors";
 import type { LiveGame, LivePlayer } from "../../shared/types";
+import {
+  completeRiotId,
+  publicPuuid,
+  sameRiotId,
+} from "../../shared/public-identity";
 
 const numberOrNull = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
     ? value
     : null;
-const publicPuuid = (value: unknown): string | null =>
-  typeof value === "string" &&
-  /^[\w-]{1,128}$/.test(value) &&
-  !/^0+$/.test(value.replace(/-/g, ""))
-    ? value
-    : null;
 function riotId(player: any): string | null {
   const name = player?.riotIdGameName || player?.gameName;
-  const tag = player?.riotIdTagLine || player?.tagLine;
+  const tag =
+    player?.riotIdTagLine ||
+    player?.riotIdTagline ||
+    player?.tagLine ||
+    player?.tagline;
   if (typeof name === "string" && name && typeof tag === "string" && tag)
-    return `${name}#${tag}`;
-  for (const value of [player?.riotId, player?.summonerName]) {
-    if (typeof value === "string" && /^[^#]+#[^#]+$/.test(value)) return value;
-  }
-  return null;
+    return completeRiotId(`${name}#${tag}`);
+  return completeRiotId(player?.riotId) ?? completeRiotId(player?.summonerName);
 }
 function fromSelection(raw: any, selfPuuid: string | undefined): LivePlayer[] {
   const result: LivePlayer[] = [];
@@ -170,7 +170,7 @@ export class LiveGameProvider {
             const id = riotId(player);
             // A complete public Riot ID is required to join sources. Never match by row order or champion.
             const same = id
-              ? known.filter((person: any) => riotId(person) === id)
+              ? known.filter((person: any) => sameRiotId(riotId(person), id))
               : [];
             const puuid =
               publicPuuid(player.puuid) ??
@@ -197,7 +197,7 @@ export class LiveGameProvider {
                 .map((item: any) => Number(item.itemID))
                 .filter((id: number) => Number.isInteger(id) && id > 0),
               isSelf: Boolean(
-                (puuid && own?.puuid === puuid) || (id && ownId === id),
+                puuid ? own?.puuid === puuid : sameRiotId(ownId, id),
               ),
               identityHidden: !id && !puuid,
             };

@@ -2,6 +2,7 @@ import { _electron as electron } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
+import { smokeProfile } from "./smoke-profile.mjs";
 const directory = resolve("artifacts/screenshots");
 await mkdir(directory, { recursive: true });
 const env = { ...process.env };
@@ -10,7 +11,10 @@ const application = await electron.launch({
   executablePath:
     process.env.ASSISTANT_SMOKE_EXE ||
     resolve("node_modules/electron/dist/electron.exe"),
-  args: process.env.ASSISTANT_SMOKE_EXE ? [] : [resolve(".")],
+  args: [
+    ...(process.env.ASSISTANT_SMOKE_EXE ? [] : [resolve(".")]),
+    "--user-data-dir=" + (await smokeProfile()),
+  ],
   cwd: resolve("."),
   env,
   timeout: 30000,
@@ -30,6 +34,8 @@ try {
   page.on("pageerror", (error) => report.errors.push(error.message));
   originalFilters = await page.evaluate(async () => {
     const { data } = await window.assistant.getSettings();
+    if (data?.closeAction !== "quit" || data?.autoCheckUpdate !== false)
+      throw new Error("桌面测试未加载隔离设置");
     return data
       ? {
           mode: data.mode,

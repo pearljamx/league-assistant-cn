@@ -220,6 +220,44 @@ describe("战绩与分页", () => {
     expect(result.matches).toHaveLength(0);
   });
 });
+it.each([401, 403])(
+  "战绩服务返回 %i 时不改用旧缓存或继续请求另一来源",
+  async (status) => {
+    const cached = storage();
+    vi.mocked(cached.cache).mockResolvedValue({
+      at: Date.now() - 120000,
+      data: { matches: [normalizeMatch(raw)] },
+    });
+    const request = vi.fn(async (path: string) =>
+      path.includes("entitlements") ? { accessToken: "test-only" } : "16.21.0",
+    );
+    vi.mocked(jsonRequest).mockRejectedValue(
+      new AppError("rejected", "HTTP_" + status, status),
+    );
+    await expect(
+      new HistoryProvider(client(request), cached).history("other", 0),
+    ).rejects.toMatchObject({
+      code: status === 403 ? "HISTORY_FORBIDDEN" : "HISTORY_AUTH_REQUIRED",
+    });
+    expect(jsonRequest).toHaveBeenCalledTimes(1);
+    expect(
+      request.mock.calls.some(([path]) => path.includes("lol-match-history")),
+    ).toBe(false);
+    expect(cached.put).not.toHaveBeenCalled();
+  },
+);
+it("保留嵌套私密标志和缺失比分的真实状态", () => {
+  const match = normalizeMatch({
+    json: {
+      ...raw,
+      private: true,
+      participants: [{ puuid: "other", win: false, kills: 3 }],
+    },
+  })!;
+  expect(match.private).toBe(true);
+  expect(match.players[0].scoreIncomplete).toBe(true);
+  expect(normalizeMatch(raw)!.players[0].scoreIncomplete).not.toBe(true);
+});
 it("读取等级、承受伤害与海克斯强化，缺失时不补造", () => {
   const match = normalizeMatch({
     gameId: 7,

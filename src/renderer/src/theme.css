@@ -1,30 +1,74 @@
+/* color-scheme 也控制原生下拉菜单、滚动条、复选框。与 main/index.ts 的窗口底色保持一致。 */
 :root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7fb, #17181e);
+  --sidebar: light-dark(#edf0f7, #20212a);
+  --panel: light-dark(#fff, #252630);
+  --panel-hover: light-dark(#fbfcff, #2c2e3b);
+  --material: light-dark(#fafbffeb, #262831eb);
+  --glass: light-dark(#ffffffb8, #343643cf);
+  --control: light-dark(#eef0f5, #343642);
+  --selected: light-dark(white, #505160);
+  --well: light-dark(#f6f7fa, #1e1f28);
+  --hover: light-dark(#1c2c5510, #ffffff12);
+  --text: light-dark(#1c2030, #f3f4fa);
+  --secondary: light-dark(#434b61, #ced2e0);
+  --muted: light-dark(#606a80, #a5adc2);
+  --line: light-dark(#242c4d1a, #d9deff1c);
+  --line-strong: light-dark(#19234b2e, #d9deff38);
+  --accent: light-dark(#0666d6, #6babff);
+  --accent-soft: light-dark(#e4efff, #263c60);
+  --accent-border: light-dark(#0874ed40, #77b5ff54);
+  --action: light-dark(#076be3, #1671e3);
+  --action-hover: light-dark(#005ecc, #257deb);
+  --focus: light-dark(#197bff, #88bdff);
+  --green: light-dark(#05734f, #5ddbae);
+  --green-soft: light-dark(#e1f6ed, #173e36);
+  --success: light-dark(#23b76a, #41d688);
+  --red: light-dark(#be3148, #ff8998);
+  --red-soft: light-dark(#fff0f2, #472634);
+  --orange: light-dark(#945004, #ffbc65);
+  --orange-soft: light-dark(#fff2dc, #49361f);
+  --purple: light-dark(#6741c7, #bc9dff);
+  --purple-soft: light-dark(#f0ebff, #3a2e56);
+  --pink: light-dark(#cc3174, #ff8cb8);
+  --pink-soft: light-dark(#ffebf4, #502944);
+  --scrim: light-dark(#1823463b, #03040b85);
+  --shadow:
+    0 1px 2px light-dark(#152c5706, #0002),
+    0 3px 12px light-dark(#152c5705, #0001);
+  --lift:
+    0 3px 14px light-dark(#152c5710, #0003),
+    0 1px 3px light-dark(#152c570a, #0002);
+  --raised: 0 1px 3px #10172b1c, 0 0 0 0.5px #00000010;
+  --radius: 17px;
+  --font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI",
+    "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --summit-bg: url("./assets/summit-day.webp");
+}
+:root[data-appearance="light"] {
+  color-scheme: light;
+}
+:root[data-appearance="dark"],
+:root[data-appearance="overlay"] {
   color-scheme: dark;
-  --bg: #0d1418;
-  --sidebar: #10191c;
-  --panel: #141e22;
-  --text: #dce2e1;
-  --secondary: #a9b6b9;
-  --muted: #7f9298;
-  --line: #c1d0ce12;
-  --line-strong: #c1d0ce20;
-  --gold: #cfb47b;
-  --gold-light: #dfc898;
-  --green: #91c9b3;
-  /* PEARLJAM HEX 品牌点缀：取自原画的奶油白、粉红墨迹、紫色背景与金色光晕。 */
-  --pearl: #f6ead6;
-  --iris-a: #f07ab8;
-  --iris-b: #9a55e0;
-  --jam-purple: #6d3aa8;
-  --jam-pink: #f07ab8;
-  --jam-glow: #f2c766;
-  --jam-ink: #1c1024;
-  /* 漫画网点：叠加在背景上的细密圆点。 */
-  --screentone: radial-gradient(#b48ce01a 1px, transparent 1.4px) 0 0 / 6px 6px;
+}
+:root[data-appearance="dark"] {
+  --summit-bg: url("./assets/summit-night.webp");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance="light"]) {
+    --summit-bg: url("./assets/summit-night.webp");
+  }
+}
+:root[data-appearance="overlay"],
+:root[data-appearance="overlay"] body {
+  background: transparent;
 }
 ::selection {
-  background: #b59b5a55;
-  color: #f0efdc;
+  background: var(--accent-border);
+  color: var(--text);
 }
 ::-webkit-scrollbar {
   width: 7px;
@@ -34,9 +78,18 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #4c60674d;
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+  border-radius: 99px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #5c7077aa;
+  background: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
 }

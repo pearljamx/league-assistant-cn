@@ -9,7 +9,8 @@ defineProps<{ chips: BalanceChip[]; source?: string }>();
     v-if="chips.length"
     class="balance-chips"
     :title="
-      '大乱斗平衡调整' + (source ? ' · 来源 ' + source : '') +
+      '大乱斗平衡调整' +
+      (source ? ' · 来源 ' + source : '') +
       '（海克斯大乱斗是否沿用以客户端为准）'
     "
   >
@@ -29,18 +30,18 @@ defineProps<{ chips: BalanceChip[]; source?: string }>();
   gap: 3px;
 }
 .balance-chip {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 16px;
   padding: 0 5px;
   border-radius: 3px;
   white-space: nowrap;
 }
 .balance-chip.buff {
-  color: #8fd6b4;
-  background: #91c9b31a;
+  color: var(--green);
+  background: var(--green-soft);
 }
 .balance-chip.nerf {
-  color: #f0a0a6;
-  background: #db93971a;
+  color: var(--red);
+  background: var(--red-soft);
 }
 </style>

@@ -16,6 +16,7 @@ import ChampionIcon from "../ChampionIcon.vue";
 import MatchCard from "./MatchCard.vue";
 import {
   activeTab,
+  encounterRevision,
   catalog,
   loadAugmentNames,
   notify,
@@ -62,6 +63,9 @@ const draft = ref<{ tag: PlayerTag | null; note: string }>({
   note: "",
 });
 const encounters = ref<EncounterSummary | null>(null);
+watch(encounterRevision, () => {
+  encounters.value = null;
+});
 const filter = ref<{
   queue: (typeof queueGroups)[number]["id"];
   result: "all" | "win" | "loss";
@@ -75,7 +79,10 @@ const champions = computed(
 const playerFor = (match: Match) =>
   match.players.find((player) => player.puuid === props.target?.puuid);
 const counted = (match: Match) =>
-  !match.private && !match.remake && match.duration >= 240;
+  !match.private &&
+  !match.remake &&
+  match.duration >= 240 &&
+  !playerFor(match)?.scoreIncomplete;
 const filtering = computed(
   () =>
     filter.value.queue !== "all" ||
@@ -89,7 +96,8 @@ const shown = computed(() =>
     if (group && !group.test(match)) return false;
     const player = playerFor(match);
     if (filter.value.result !== "all") {
-      if (!player || match.remake || match.private) return false;
+      if (!player || player.scoreIncomplete || match.remake || match.private)
+        return false;
       if (player.win !== (filter.value.result === "win")) return false;
     }
     if (filter.value.champion && player?.championId !== filter.value.champion)
@@ -267,6 +275,7 @@ async function loadExtras() {
   const value = props.target;
   if (!value || props.own) return;
   const epoch = playerEpoch,
+    revision = encounterRevision.value,
     context = currentContext();
   const [noteResult, encounterResult] = await Promise.all([
     api.getPlayerNote(value.puuid),
@@ -280,7 +289,8 @@ async function loadExtras() {
       note: note.value?.note ?? "",
     };
   }
-  if (encounterResult.ok) encounters.value = encounterResult.data ?? null;
+  if (revision === encounterRevision.value && encounterResult.ok)
+    encounters.value = encounterResult.data ?? null;
 }
 async function saveNote(clear = false) {
   const value = props.target;
@@ -348,8 +358,14 @@ watch(
 );
 /** 在官方查分窗口查到当前玩家后，直接显示新记录。 */
 const sameId = (a: string, b: string) =>
-  a.replace(/\s*#\s*/g, "#").trim().toLowerCase() ===
-  b.replace(/\s*#\s*/g, "#").trim().toLowerCase();
+  a
+    .replace(/\s*#\s*/g, "#")
+    .trim()
+    .toLowerCase() ===
+  b
+    .replace(/\s*#\s*/g, "#")
+    .trim()
+    .toLowerCase();
 let stopHexdata = () => {};
 onMounted(() => {
   void loadPlayer();
@@ -369,17 +385,22 @@ onUnmounted(() => {
 
 <template>
   <section :class="['history-workspace', 'player-tab', { active }]">
-    <div class="hw-layout">
+    <div v-if="!target && own" class="empty-state tall">
+      <History :size="38" :stroke-width="1.5" />
+      <h3>等待客户端连接</h3>
+      <p>登录国服客户端后，这里会显示你的近期对局和段位。</p>
+    </div>
+    <div v-else class="hw-layout">
       <main class="hw-content">
         <div class="hw-list-heading">
           <div>
-            <span class="hw-kicker">MATCH HISTORY</span>
             <h2>
               {{ own ? "我的近期对局" : target?.name || "近期对局" }}
             </h2>
           </div>
           <span class="hw-list-count"
-            >{{ history?.matches.length ?? 0 }} 场记录<button
+            >{{ history ? history.matches.length + " 场记录" : ""
+            }}<button
               class="hw-icon-button"
               aria-label="刷新战绩视图"
               @click="refresh"
@@ -534,10 +555,16 @@ onUnmounted(() => {
                 ? rating.manual.score.toLocaleString("zh-CN")
                 : "未查询"
           }}</strong>
-          <small v-if="rating?.manual && rating.status !== 'ready'" class="hw-hexdata-note"
-            >{{ rating.manual.source === "official" ? "官网查询" : "手动记录" }}
+          <small
+            v-if="rating?.manual && rating.status !== 'ready'"
+            class="hw-hexdata-note"
+            >{{
+              rating.manual.source === "official" ? "官网查询" : "手动记录"
+            }}
             {{ rating.manual.recordedAt.slice(0, 10)
-            }}{{ rating.manual.interval ? ` · ±${rating.manual.interval}` : "" }}</small
+            }}{{
+              rating.manual.interval ? ` · ±${rating.manual.interval}` : ""
+            }}</small
           >
           <p
             v-if="
@@ -616,7 +643,13 @@ onUnmounted(() => {
                 :size="24"
               /><span class="hw-encounter-text"
                 ><b>{{ game.sameTeam ? "队友" : "对手" }}</b
-                >{{ matchMode(game) }} · {{ date(game.date) }}</span
+                >{{ matchMode(game) }} · {{ date(game.date)
+                }}<span v-if="game.theirScore" class="hw-score"
+                  >该玩家{{ game.theirScore.win ? "胜" : "负" }} ·
+                  {{ game.theirScore.kills }}/{{ game.theirScore.deaths }}/{{
+                    game.theirScore.assists
+                  }}</span
+                ></span
               ><small>{{ game.win ? "你胜" : "你负" }}</small>
             </div>
           </div>
@@ -641,9 +674,7 @@ onUnmounted(() => {
         <div class="hw-result-track">
           <span
             v-for="match in shown
-              .filter(
-                (match) => !match.private && !match.remake && playerFor(match),
-              )
+              .filter((match) => counted(match) && playerFor(match))
               .slice(0, 20)"
             :key="match.id"
             :class="playerFor(match)?.win ? 'win' : 'loss'"
@@ -701,12 +732,13 @@ onUnmounted(() => {
 }
 .hw-icon-button:hover {
   color: var(--text);
-  background: #ffffff08;
+  background: var(--hover);
 }
 .hw-list-count {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: none;
 }
 .hw-layout {
   display: grid;
@@ -715,6 +747,7 @@ onUnmounted(() => {
   align-items: start;
 }
 .hw-content {
+  container: matches / inline-size;
   min-width: 0;
 }
 .hw-list-heading {
@@ -723,15 +756,12 @@ onUnmounted(() => {
   justify-content: space-between;
   margin: 0 0 16px;
 }
-.hw-kicker {
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: var(--gold);
-  font-weight: 600;
-}
 .hw-list-heading h2 {
   font-size: 20px;
   margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hw-list-heading > span {
   font-size: 11px;
@@ -754,9 +784,10 @@ onUnmounted(() => {
   margin-top: 15px;
 }
 .hw-profile {
-  background: #141e23;
-  border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 17px;
   padding: 17px;
   position: sticky;
   top: 18px;
@@ -774,20 +805,20 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--gold);
-  font-size: 10px;
+  color: var(--accent);
+  font-size: 11px;
 }
 .hw-profile-avatar {
   width: 63px;
   height: 63px;
   display: grid;
   place-content: center;
-  background: radial-gradient(at 30% 20%, #385054, #14252d);
-  border: 1px solid #cfb47b88;
-  box-shadow: 0 0 0 4px #cfb47b08;
+  background: radial-gradient(at 30% 20%, #73b9ff, #496bea 60%, #9b63f5);
+  border: 1px solid var(--accent-border);
+  box-shadow: 0 0 0 4px var(--accent-soft);
   border-radius: 50%;
   font-size: 26px;
-  color: var(--gold-light);
+  color: white;
   margin: 0 auto 13px;
 }
 .hw-profile h2 {
@@ -805,7 +836,7 @@ onUnmounted(() => {
 .hw-region {
   display: inline-block;
   margin-top: 10px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.3px;
   color: var(--secondary);
   border: 1px solid var(--line-strong);
@@ -826,7 +857,7 @@ onUnmounted(() => {
   padding: 7px 3px;
 }
 .hw-profile-ranks svg {
-  color: var(--gold);
+  color: var(--accent);
 }
 .hw-profile-ranks strong {
   font-size: 12px;
@@ -834,7 +865,7 @@ onUnmounted(() => {
 }
 .hw-profile-ranks small {
   display: block;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   margin-top: 1px;
 }
@@ -858,9 +889,12 @@ onUnmounted(() => {
 .hw-recent-heading h3 {
   font-size: 12px;
   font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .hw-recent-heading > span {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--muted);
 }
 .hw-profile-stats {
@@ -875,11 +909,11 @@ onUnmounted(() => {
 .hw-profile-stats b {
   font-size: 25px;
   font-weight: 500;
-  color: var(--gold-light);
+  color: var(--accent);
   line-height: 1.4;
 }
 .hw-profile-stats span {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .hw-result-track {
@@ -890,14 +924,14 @@ onUnmounted(() => {
 .hw-result-track > span {
   height: 5px;
   flex: 1;
-  border-radius: 1px;
+  border-radius: 4px;
   max-width: 15px;
 }
 .hw-result-track .win {
-  background: #6eaf9f;
+  background: var(--action);
 }
 .hw-result-track .loss {
-  background: #aa6870;
+  background: var(--red);
 }
 .hw-favorite {
   display: flex;
@@ -915,7 +949,7 @@ onUnmounted(() => {
   font-weight: 500;
 }
 .hw-favorite small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .hw-favorite > strong {
@@ -925,7 +959,7 @@ onUnmounted(() => {
   font-weight: 500;
 }
 .hw-profile-note {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   text-align: left;
   line-height: 1.8;
@@ -939,14 +973,14 @@ onUnmounted(() => {
   gap: 8px;
   color: var(--secondary);
   border: 1px solid var(--line-strong);
-  background: #cfb47b08;
+  background: var(--accent-soft);
   padding: 10px 12px;
   border-radius: 6px;
   font-size: 12px;
   margin-bottom: 12px;
 }
 .error {
-  color: #df9398;
+  color: var(--red);
 }
 .hw-empty {
   display: flex;
@@ -957,8 +991,10 @@ onUnmounted(() => {
   min-height: 275px;
   text-align: center;
   color: var(--muted);
-  border: 1px dashed var(--line-strong);
-  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 13px;
   padding: 25px;
 }
 .hw-empty h3 {
@@ -971,8 +1007,8 @@ onUnmounted(() => {
   max-width: 460px;
 }
 .hw-empty button {
-  color: var(--gold);
-  border: 1px solid #cfb47b33;
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
   border-radius: 5px;
   padding: 6px 12px;
 }
@@ -992,29 +1028,30 @@ onUnmounted(() => {
   color: var(--secondary);
 }
 .hw-profile-position > span small {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--muted);
   margin-left: 4px;
+  display: inline;
 }
 .hw-hexdata-open {
   margin-left: 8px;
-  font-size: 10px;
+  font-size: 11px;
 }
 .hw-hexdata-note {
   display: block;
   clear: both;
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .hw-profile-position > strong {
   float: right;
   font-size: 12px;
-  color: var(--gold-light);
+  color: var(--accent);
   font-weight: 500;
 }
 .hw-profile-position p {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--secondary);
   margin-top: 10px;
 }
@@ -1026,20 +1063,17 @@ onUnmounted(() => {
 }
 .hw-profile-position small {
   display: block;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--muted);
   margin-top: 4px;
 }
-.hw-profile-position > span small {
-  display: inline;
-}
-@media (max-width: 1200px) {
+@container workspace (max-width: 1060px) {
   .hw-layout {
     grid-template-columns: minmax(0, 1fr) 225px;
     gap: 14px;
   }
 }
-@media (max-width: 800px) {
+@container workspace (max-width: 747px) {
   .hw-layout {
     grid-template-columns: 1fr;
   }
@@ -1054,8 +1088,8 @@ onUnmounted(() => {
   gap: 8px;
   margin: -4px 0 14px;
   padding: 9px 11px;
-  border-radius: 8px;
-  background: #141e22;
+  border-radius: 13px;
+  background: var(--panel);
   border: 1px solid var(--line);
   color: var(--muted);
 }
@@ -1064,7 +1098,7 @@ onUnmounted(() => {
   gap: 2px;
   padding: 2px;
   border-radius: 6px;
-  background: #0f171a;
+  background: var(--well);
 }
 .hw-chip-group button {
   padding: 3px 9px;
@@ -1076,8 +1110,9 @@ onUnmounted(() => {
   color: var(--text);
 }
 .hw-chip-group button.active {
-  color: var(--gold-light);
-  background: #cfb47b1c;
+  color: var(--accent);
+  background: var(--selected);
+  box-shadow: var(--shadow);
 }
 .hw-filters select {
   min-height: 28px;
@@ -1091,7 +1126,7 @@ onUnmounted(() => {
 }
 .hw-filter-reset {
   font-size: 11px;
-  color: var(--gold);
+  color: var(--accent);
 }
 .hw-player-tag {
   display: inline-block;
@@ -1102,28 +1137,23 @@ onUnmounted(() => {
 }
 .hw-player-tag.good,
 .hw-note .hw-chip-group button.good.active {
-  color: #10201a;
-  background: #91c9b3;
+  color: var(--green);
+  background: var(--green-soft);
 }
 .hw-player-tag.friend,
 .hw-note .hw-chip-group button.friend.active {
-  color: #1b1408;
-  background: #e8c06a;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .hw-player-tag.watch,
 .hw-note .hw-chip-group button.watch.active {
-  color: #1d1a10;
-  background: #d9b36a;
+  color: var(--orange);
+  background: var(--orange-soft);
 }
 .hw-player-tag.avoid,
 .hw-note .hw-chip-group button.avoid.active {
-  color: #2a1112;
-  background: #db9397;
-}
-.hw-recent-heading h3 {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+  color: var(--red);
+  background: var(--red-soft);
 }
 .hw-note {
   display: flex;
@@ -1141,7 +1171,7 @@ onUnmounted(() => {
   font: inherit;
   font-size: 11px;
   color: var(--text);
-  background: #0f171a;
+  background: var(--well);
   border: 1px solid var(--line-strong);
   border-radius: 6px;
 }
@@ -1157,12 +1187,12 @@ onUnmounted(() => {
   color: var(--secondary);
 }
 .hw-note-actions .hw-note-save {
-  color: #172020;
-  background: var(--gold);
+  color: white;
+  background: var(--action);
 }
 .hw-note .error {
   font-size: 11px;
-  color: #e0a3a6;
+  color: var(--red);
 }
 .hw-encounters {
   text-align: left;
@@ -1177,7 +1207,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 7px;
   padding: 4px 0 4px 6px;
-  border-left: 2px solid #4c6067;
+  border-left: 2px solid var(--line-strong);
   margin-bottom: 4px;
   font-size: 11px;
 }
@@ -1185,7 +1215,7 @@ onUnmounted(() => {
   border-left-color: var(--green);
 }
 .hw-encounter.loss {
-  border-left-color: #db9397;
+  border-left-color: var(--red);
 }
 .hw-encounter-text {
   flex: 1;
@@ -1211,7 +1241,7 @@ onUnmounted(() => {
   text-align: left;
 }
 .hw-teammate:hover {
-  background: #ffffff08;
+  background: var(--hover);
 }
 .hw-teammate span {
   overflow: hidden;
@@ -1221,5 +1251,12 @@ onUnmounted(() => {
 .hw-teammate small {
   color: var(--muted);
   white-space: nowrap;
+}
+.hw-score {
+  display: block;
+  color: var(--secondary);
+}
+.hw-list-heading > div {
+  min-width: 0;
 }
 </style>

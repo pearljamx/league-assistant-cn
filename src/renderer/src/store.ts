@@ -9,13 +9,26 @@ import type {
 } from "../../shared/types";
 
 // 主窗口共用状态。各页面只通过这里读写设置，避免多份副本互相覆盖。
-export type PageId = "history" | "live" | "data" | "automation" | "toolkit";
+export type PageId =
+  | "home"
+  | "history"
+  | "live"
+  | "data"
+  | "automation"
+  | "toolkit";
 export interface PlayerTarget {
   puuid: string;
   name: string;
   level: number | null;
 }
-export const page = ref<PageId>("history");
+export const page = ref<PageId>("home");
+export type SettingsSection =
+  | "general"
+  | "windows"
+  | "recognition"
+  | "players"
+  | "data"
+  | "about";
 export const state = ref<ConnectionState>({
   status: "searching",
   message: "正在连接",
@@ -41,6 +54,20 @@ export const settings = ref<Settings>({
   overlay: true,
   managedRunePage: null,
 });
+export const inGame = computed(() =>
+  ["ChampSelect", "GameStart", "InProgress", "Reconnect"].includes(
+    state.value.phase,
+  ),
+);
+export const connectionLabel = computed(
+  () =>
+    ({
+      connected: "国服客户端已连接",
+      disconnected: "等待客户端连接",
+      searching: "正在查找客户端",
+      error: "客户端连接异常",
+    })[state.value.status],
+);
 export const catalog = ref<Catalog>({
   champions: [],
   items: {},
@@ -57,7 +84,11 @@ export const updateState = ref<UpdateState | null>(null);
 export function acceptUpdate(value: UpdateState) {
   const previous = updateState.value?.status;
   updateState.value = value;
-  if (value.status === "available" && previous !== "available" && previous !== "downloading")
+  if (
+    value.status === "available" &&
+    previous !== "available" &&
+    previous !== "downloading"
+  )
     notify(`发现新版本 v${value.latest}，可在 设置 → 关于 中更新`);
   if (value.status === "ready" && previous === "downloading")
     notify(value.message);
@@ -137,10 +168,20 @@ export const summonerTarget = (player: Summoner): PlayerTarget => ({
 });
 /** 按完整 Riot ID 在当前大区查询并打开；失败时把错误交给调用方显示。 */
 export async function openRiotId(riotId: string) {
+  const { platform, region, status, summoner } = state.value;
   const player = await unwrap(api.findSummoner(riotId.trim()));
+  if (
+    status !== state.value.status ||
+    platform !== state.value.platform ||
+    region !== state.value.region ||
+    summoner?.puuid !== state.value.summoner?.puuid
+  )
+    throw new Error("账号或大区已变化，请重新查询。");
   openPlayer(summonerTarget(player));
   return player;
 }
+/** 清理本机同局记录时，同时使打开的标签和实时视图中的在途读取失效。 */
+export const encounterRevision = ref(0);
 export function acceptState(value: ConnectionState) {
   const previous = state.value;
   state.value = value;

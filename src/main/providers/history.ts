@@ -32,8 +32,23 @@ export function normalizeMatch(raw: any): Match | null {
       identity.gameName ||
       identity.summonerName ||
       "";
-    const tag = identity.riotIdTagline || identity.tagLine || "";
+    const tag =
+      identity.riotIdTagline ||
+      identity.riotIdTagLine ||
+      identity.tagLine ||
+      identity.tagline ||
+      "";
+    const complete =
+      [true, false, "Win", "Fail", "Loss"].includes(stats.win) &&
+      [stats.kills, stats.deaths, stats.assists].every(
+        (value) =>
+          (typeof value === "number" ||
+            (typeof value === "string" && /^\d+$/.test(value))) &&
+          Number.isSafeInteger(Number(value)) &&
+          Number(value) >= 0,
+      );
     return {
+      ...(!complete && { scoreIncomplete: true }),
       puuid: String(identity.puuid || participant.puuid || ""),
       name: name + (tag ? "#" + tag : ""),
       championId: Number(participant.championId || 0),
@@ -70,6 +85,7 @@ export function normalizeMatch(raw: any): Match | null {
     players,
     private: Boolean(
       raw.private ||
+        game.private ||
         game.gameType === "CUSTOM_GAME" ||
         game.gameType === "TUTORIAL_GAME",
     ),
@@ -82,6 +98,22 @@ export function normalizeMatch(raw: any): Match | null {
 }
 export function uniqueMatches(matches: Match[]) {
   return [...new Map(matches.map((match) => [match.id, match])).values()];
+}
+/** 权限或认证失败不走服务降级，也不以过期缓存替代本次请求。 */
+function checkAccess(error: unknown) {
+  if (!(error instanceof AppError)) return;
+  if (error.status === 403)
+    throw new AppError(
+      "当前账号无权查看这位玩家的战绩。",
+      "HISTORY_FORBIDDEN",
+      403,
+    );
+  if (error.status === 401)
+    throw new AppError(
+      "战绩服务认证已失效，请重新登录客户端。",
+      "HISTORY_AUTH_REQUIRED",
+      401,
+    );
 }
 export class HistoryProvider {
   private pending = new Map<string, Promise<MatchPage>>();
@@ -134,6 +166,7 @@ export class HistoryProvider {
       })
       .catch((error) => {
         this.assertSession(owner, platform);
+        checkAccess(error);
         if (cached)
           return {
             ...cached.data,
@@ -187,6 +220,7 @@ export class HistoryProvider {
             fetchedAt: new Date().toISOString(),
           };
         } catch (error) {
+          checkAccess(error);
           lastError = error;
           if (
             !(error instanceof AppError) ||
@@ -228,6 +262,7 @@ export class HistoryProvider {
             fetchedAt: new Date().toISOString(),
           };
         } catch (error) {
+          checkAccess(error);
           lastError = error;
         }
       }

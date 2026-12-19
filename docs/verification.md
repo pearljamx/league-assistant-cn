@@ -1,6 +1,15 @@
 # 验收记录
 
-更新时间：2026-10-29（北京时间）。只记录实际结果，不将接口存在视为实测通过。
+2026-12-19 更新。只记录实际结果，实战验收单独列出。
+
+## 本地界面预览
+
+- 项目版本仍为 0.5.0。使用 `npm run build:preview` 输出到 `dist/ui-preview`，安装包与便携版按该目录的 `SHA256SUMS` 校验。根目录 `dist` 原有发布文件保留，未上传新版本。
+- `npm run build` 通过，包含主进程和渲染进程类型检查。`npm test` 通过 25 个文件、190 项。`npm run ocr:test` 通过 22 项。运行 `npm run ocr:build` 并从打包后的 OCR 程序执行 `--healthcheck`，返回 `ocr_ready: true`。
+- 隔离窗口依次运行 `test:appearance`、`test:renderer`、`test:history`、`test:companions`、`test:live`、`test:overlay`。覆盖 Windows 标题栏、主题切换、弹窗焦点、快捷键、原功能、十人布局、匿名与同局记录、离开对局后的旧响应。1380 × 900 下每队 5 张，1040 × 700 下每队分为 3 张和 2 张，选人备选席位于卡片下方。
+- `test:desktop` 使用 `ASSISTANT_SMOKE_EXE` 指向预览目录的 `win-unpacked/PearljamHex.exe`。游戏客户端未连接时仍可读取英雄与装备目录，打开装备、九项符文预览与海克斯排行。桌面和便携版检查使用独立测试配置，未向真实游戏客户端写入。
+- `npm run test:preview` 从便携包启动，检查首屏、图标、外观设置和显示器枚举。测试图见 `artifacts/screenshots/`。安装程序仅构建和校验，没有覆盖现有安装或执行卸载。
+- 真实国服十人对局、游戏内遮挡、自动操作和读写能力仍需在本人主动进入游戏时验证。隔离的拒绝访问、异标签和超时测试不代表已取得对方私密历史。
 
 ## v0.3.0 新增验证
 

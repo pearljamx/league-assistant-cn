@@ -418,7 +418,7 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
   padding: 0.6vh 1vh;
   border-radius: 0.8vh;
   border: 2px solid #9aabc2;
-  background: #0c121ced;
+  background: #151930f5;
   color: #eef4fc;
   box-shadow: 0 0.4vh 1.4vh #000a;
 }
@@ -476,8 +476,8 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
 }
 .hex-mark.best .hex-badge {
   box-shadow:
-    0 0 0 2px #ffd05666,
-    0 0 2.4vh #ffd05688;
+    0 0 0 2px #ffd97673,
+    0 0 2.4vh #ffdf833d;
 }
 .hex-pick {
   /* 贴在徽章右上角，不遮挡卡片描述，三张卡的徽章保持同一高度。 */
@@ -491,7 +491,7 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
   font-weight: 700;
   letter-spacing: 0.1em;
   color: #fff;
-  background: #d8433a;
+  background: #285fea;
   box-shadow: 0 0.2vh 0.6vh #0009;
 }
 
@@ -505,7 +505,7 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
   gap: 0.4vh;
   white-space: nowrap;
   font-size: clamp(10px, 1.3vh, 22px);
-  color: #e6dcc3;
+  color: #eff3ff;
   text-shadow:
     0 0 0.5vh #000,
     0 0 1vh #000;
@@ -513,7 +513,7 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
 .cover-caption span {
   padding: 0.3vh 1vh;
   border-radius: 0.6vh;
-  background: #0c121cb3;
+  background: #11162cdc;
 }
 .cover-refresh {
   color: #ffd056;

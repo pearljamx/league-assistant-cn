@@ -29,7 +29,9 @@ Windows 构建还会把 Python 解释器、锁定 OCR 依赖和可识别本机�
 
 ## 参考项目
 
-设计与协议研究参考 LeagueAkari、sunerpy/winer、czgreat/aramhex、Nyx0ra/lol-aram-mayhem-hextech-helper，以及太农海克斯助手（经作者授权参考其实现思路，未复制其代码或数据）。PEARLJAM HEX 标识为本项目原创。各项目的名称和原始源码许可归其作者；本项目不代表这些作者或其产品。
+客户端功能与协议研究参考 LeagueAkari、sunerpy/winer、czgreat/aramhex、Nyx0ra/lol-aram-mayhem-hextech-helper，以及太农海克斯助手（经作者授权参考其实现思路，未复制其代码或数据）。各项目的名称和原始源码许可归其作者。本项目不代表这些作者或其产品。
+
+界面布局参考 Apple Human Interface Guidelines。操作图标使用 Lucide，未打包 SF Symbols 或 Apple 字体。PEARLJAM HEX 猫标识为本项目绘制的 SVG，日间、夜间及关于页插画由 OpenAI ImageGen 参考项目提供的猫照片生成。安装包仅含成品，不含照片原件。
 
 本项目为独立社区工具，与腾讯、Riot Games、Hexdata、aramgg 没有隶属或赞助关系，不表示获得官方背书。
 
