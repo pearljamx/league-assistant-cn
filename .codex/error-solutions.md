@@ -101,3 +101,9 @@
 - 同版本便携版测试找不到首页。PowerShell 的 `npm.ps1` 此次未将额外的 `--preview` 传给脚本，导致启动 dist 下的旧版。改用 `npm run test:preview`，日志须显示 `dist/ui-preview` 和 `firstPage: 首页`。无论成功失败都关闭本次测试的独立窗口。
 - 实时测试退出对局仍有十人时先检查合成接口是否按 phase 清空 players。完整公开 Riot ID 没有 PUUID 时须核对姓名和标签，不能直接显示身份隐藏。切区、迟到结果与无权限案例在 `npm run test:live` 验证。
 - 队员明细不全时按可见人数求参团率会出现超过 100% 的结果。队伍资料不足时相关比例显示横线，单局详情保留可见玩家。
+
+## 2026-12-19 发布验收
+
+- GitHub 接口偶发 EOF 或 TLS 连接中断时，先检查当前代理和远端实际状态。此次在已启用的回环代理下用 `git -c http.version=HTTP/1.1 ls-remote origin refs/heads/main` 与当前进程的 `$env:GODEBUG='http2client=0'` 重试成功。不要据一次中断判断上传失败或重复发布。未更改全局配置。
+- Windows 内层程序的 ProductVersion 可包含第四段零，如 0.4.2.0。验收以打包程序的 `app.getVersion()`、关于页和更新器的三段版本号为准。检查更新后要等状态离开 idle/checking 才判断结果。可更新时「检查更新」会变为「下载更新」，重复等待前者会超时。
+- 0.4.2 配置没有 autoRecognizeV2 标记。直接升级后首次启动会开启海克斯自动识别。关闭后重启仍为关闭。0.5.0 已保存的关闭状态会保留。两条路径均用独立程序和合成配置验证。

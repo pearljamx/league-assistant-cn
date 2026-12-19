@@ -2,7 +2,26 @@
 
 2026-12-19 更新。只记录实际结果，实战验收单独列出。
 
-## 本地界面预览
+## v0.6.0 公开预发布
+
+[发布页](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.0) · [版本提交 1b9ef79](https://github.com/pearljamx/league-assistant-cn/commit/1b9ef79410884bcd442bb34e104ef84dce9c664e) · [Windows CI 50502038516](https://github.com/pearljamx/league-assistant-cn/actions/runs/50502038516)
+
+2026-12-19 已完整下载两个程序和校验文件。公开下载、本地构建和 GitHub 服务端三方核对一致。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| PearljamHex-0.6.0-x64-Setup.exe | 208173647 | `b4816e3c209c34e0774378f90173b0bcf54d6160afd76fd4471a47346460715a` |
+| PearljamHex-0.6.0-x64-Portable.exe | 189709190 | `9efe5d5f3b7c313cc4500e6e82e6982e8406370c5ebca4fe39d3f0e4b96580dc` |
+| SHA256SUMS | 199 | `4c99b2f0e4123251a73f17523f3e116b17f9299fecb5b5695078926e548b76bc` |
+
+- `npm test` 通过 190 项，`npm run ocr:test` 通过 22 项。依次完成 `npm run ocr:build`、`npm run build:win` 和六组隔离界面测试（58 项）。Windows CI 对同一提交执行构建和六组界面测试，全部通过。
+- `npm run test:portable` 使用 dist 的便携版，首页、图标、三档主题、版本号及便携更新限制通过。将 `ASSISTANT_SMOKE_EXE` 指向 dist 的 win-unpacked 程序执行 `npm run test:desktop`，验证未登录时的英雄与装备目录、推荐、九项符文预览和强化排行。
+- 解开 Setup 的应用包，与测试过的 win-unpacked 逐一核对 700 个文件。68 份许可文件与许可清单一致。包内 OCR 健康检查返回 `ocr_ready: true`。程序未签名。
+- 以独立配置运行 0.4.2、0.5.0、0.6.0 安装包中解出的应用。前两版在「设置 → 关于」均发现 0.6.0，0.4.2 完整下载并校验安装包，显示「重启并安装」。0.6.0 显示「已是最新版本」。保留已有安装，未执行静默覆盖、卸载和安装后自动重启。
+- 迁移测试用合成配置，0.4.2 直接升级时会按既有规则首次开启海克斯自动识别，关闭后重启仍关闭。0.5.0 保存的关闭状态会保留。比对了自动操作、等待秒数、英雄列表和数据来源等设置，新版手动选择深色后重启仍生效。
+- 公开源码 ZIP 对照标签核对 197 个文件。仅两个 PowerShell 脚本按 .gitattributes 声明转换换行。发布页引用的两张未登录首页截图也已核对。真实十人对局、游戏内多屏标注及客户端写操作仍需在正常游戏场景中验收。
+
+## 发布前的本地界面预览（0.5.0）
 
 - 项目版本仍为 0.5.0。使用 `npm run build:preview` 输出到 `dist/ui-preview`，安装包与便携版按该目录的 `SHA256SUMS` 校验。根目录 `dist` 原有发布文件保留，未上传新版本。
 - `npm run build` 通过，包含主进程和渲染进程类型检查。`npm test` 通过 25 个文件、190 项。`npm run ocr:test` 通过 22 项。运行 `npm run ocr:build` 并从打包后的 OCR 程序执行 `--healthcheck`，返回 `ocr_ready: true`。

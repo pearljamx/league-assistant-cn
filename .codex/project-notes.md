@@ -190,3 +190,9 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - 实时列表按公开 PUUID 或完整同区 Riot ID 核对姓名、标签。权限拒绝时不展示过期历史。EncounterGame.theirScore 仅从本人同局中读取，旧记录缺项可补齐，按账号大区隔离。清除记录后使在途的旧读取失效。同局分开展示，不参与近期战绩统计、复制或发送。
 - Windows 本机预览先 `npm run ocr:build`，再 `npm run build:preview` 与 `npm run test:preview`。保持版本 0.5.0，产物仅在 dist/ui-preview，SHA-256 前缀分别为 Portable eaea19ac、Setup 5a453833。原 dist 的发布版与线上预发布未改动。结果见 [验收记录](../docs/verification.md)。
 - 本次 GitHub 同步范围为 `origin/main` 的源码、成品插画及图标、测试和文档。保留原有 v0.5.0 标签与 Release。推送后按提交 SHA 检查 Windows checks，包含新增的 `npm run test:appearance`。本机原图、参考资料、测试安装与预览包均不提交。
+
+## 2026-12-19 v0.6.0 发布
+
+- 首页及战绩改版 b827d70，Windows CI 50499509190 通过。用户确认 v0.6.0，版本提交和标签为 1b9ef79，Windows CI 50502038516 通过。GitHub 预发布 ID 489181634。三个附件的服务端与公开下载摘要均已核对，详见 [验收记录](../docs/verification.md)。
+- `npm run ocr:build` 后用 `npm run build:win` 生成 dist 下的发布文件。只上传对应版本的 Setup、Portable 和同目录的 SHA256SUMS。先核对草稿 ID、标签和目标 SHA，三份附件全部上传且验证通过后再公开。旧版附件和标签保留。
+- 旧安装在运行时可解出对应版本 Setup 的 `$PLUGINSDIR\app-64.7z`，在隔离目录内启动各版本的 PearljamHex.exe，使用 `scripts/smoke-profile.mjs` 和独立的 `--user-data-dir`。测试迁移时只复用同一份合成配置。核对真实窗口与安装版更新状态，停在「重启并安装」之前。不要复用用户的日常配置。

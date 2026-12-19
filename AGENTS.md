@@ -42,6 +42,7 @@
 - v0.4.1（狂暴 0.1 秒、官方窗口记录海斗分）预发布已上线，标签 4b553c7，Windows CI 41417288572 通过，发布后不移动；附件摘要与 SHA256SUMS 一致，线上发布列表经 latestRelease 解析为 0.4.1 且新于 0.4.0。
 - v0.4.2（修复在线更新 30 秒总超时，改空闲超时 + 断点续传）预发布已上线，标签 84f8658，Windows CI 41465568411 通过，发布后不移动；0.4.0/0.4.1 须手动安装一次 0.4.2。
 - v0.5.0（游戏内卡片标注、Mini 窗秒数/自动匹配条件、回房后自动匹配修复）预发布已上线，标签 7c6e3ba，Windows CI 42494540185 通过，发布后不移动；附件服务端摘要与本地一致，公开 SHA256SUMS 一致。
+- v0.6.0（新首页、主题、猫图标与实时卡片）预发布已上线，标签固定在 1b9ef79，Windows CI 50502038516 通过。两个 EXE 和清单均已完整下载核对。0.4.2 副本已验证至更新就绪，未执行覆盖安装。详见 [验收记录](docs/verification.md)。
 
 ## 命令与记忆
 
@@ -55,7 +56,7 @@
 - `npm run test:appearance` 在 build 后验证外观、快捷键和带 Windows 标题栏的不同尺寸。仅做本机预览时，OCR 构建后运行 `npm run build:preview` 和 `npm run test:preview`，预览包在 dist/ui-preview，保留 dist 原发布文件。
 - OCR 的构建与测试见 README；运行用户无需单独安装 Python。
 - Windows 打包前运行 `npm run ocr:build`；`build:win` 会验证 OCR 健康状态、收集软件许可，生成 Setup.exe、Portable.exe 和 SHA256SUMS。
-- 打包验证：`npm run test:portable`；安装/卸载烟测用 `scripts/smoke-installer.ps1`，必须保留已有安装与快捷方式的拒绝覆盖检查。
+- 打包验证运行 `npm run test:portable`，检查首页、关于页版本、更新器版本与便携模式。安装/卸载烟测用 `scripts/smoke-installer.ps1`，必须保留已有安装与快捷方式的拒绝覆盖检查。
 - 实际用户目录为 `%APPDATA%\英雄联盟助手\local`（改名后由 index.ts 显式 setPath 保持），不要按 productName 或 package.name 猜测。
 - Windows 终端不一定继承系统代理；开发下载通过 scripts/network.mjs 读取已启用的回环代理，不更改全局配置。
 
