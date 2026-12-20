@@ -223,8 +223,8 @@ onMounted(async () => {
             <div>
               <strong>自动显示客户端小窗</strong>
               <p>
-                客户端打开即显示 Mini
-                小窗；英雄信息窗只在英雄选择时出现，进入游戏自动收起。
+                客户端打开即显示 Mini 小窗。进入游戏后 Mini
+                收起，英雄推荐窗保留到对局结束。
               </p>
             </div>
             <ToggleSwitch
@@ -270,12 +270,25 @@ onMounted(async () => {
           <div class="setting-row">
             <div>
               <strong>游戏内悬浮窗</strong>
-              <p>识别成功时显示；穿透点击，不抢走游戏焦点。</p>
+              <p>控制三选一标注和投降面板。穿透点击，不抢走游戏焦点。</p>
             </div>
             <ToggleSwitch
               label="游戏内悬浮窗"
               :checked="settings.overlay"
               @change="save({ overlay: $event })"
+            />
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>投降面板</strong>
+              <p>
+                悬浮窗开启时，在前台对局中本地识别五格投票框，显示本队名单、票数和本人选择。匿名投票无法逐人区分时显示未观察到。画面不保存、不上传。
+              </p>
+            </div>
+            <ToggleSwitch
+              label="投降面板"
+              :checked="settings.surrenderOverlay === true"
+              @change="save({ surrenderOverlay: $event })"
             />
           </div>
         </template>
@@ -285,7 +298,7 @@ onMounted(async () => {
             <div>
               <strong>自动检测三选一</strong>
               <p>
-                仅在海克斯对局中检测：找到三张海克斯卡后把评级标在卡片上，没出现三选一时只做轻量检测。也可按
+                海克斯对局中定位到三张卡后立即提示，英雄推荐窗同步显示识别状态和评级。也可按
                 F6 手动识别。截图只在内存中处理，不保存、不上传。
               </p>
             </div>

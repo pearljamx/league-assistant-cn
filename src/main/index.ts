@@ -29,6 +29,7 @@ import { AppError, safeError } from "./errors";
 import {
   CompanionController,
   alignToClient,
+  besideGame,
   companionBounds,
   companionLimits,
   companionSizes,
@@ -301,6 +302,7 @@ else {
           autoRecognize: z.boolean().optional(),
           monitor: z.number().int().min(0).max(15).optional(),
           overlay: z.boolean().optional(),
+          surrenderOverlay: z.boolean().optional(),
           companionWindows: z.boolean().optional(),
           closeAction: z.enum(["ask", "tray", "quit"]).optional(),
           // 界面只能清除保存的位置（恢复自动贴靠），位置本身由拖动窗口写入。
@@ -955,7 +957,7 @@ else {
         show: false,
         skipTaskbar: true,
         alwaysOnTop: true,
-        webPreferences,
+        webPreferences: { ...webPreferences, backgroundThrottling: false },
       });
       overlay.setIgnoreMouseEvents(true, { forward: true });
       overlay.setAlwaysOnTop(true, "screen-saver");
@@ -1142,8 +1144,37 @@ else {
         for (const role of roles) {
           const window = companionWindow(role);
           if (!window || window.isDestroyed() || userMoved.has(role)) continue;
-          window.setBounds(savedPosition(role) ?? next[role]);
+          window.setBounds(
+            savedPosition(role) ??
+              (role === "info" ? gameSide() : null) ??
+              next[role],
+          );
         }
+      }
+      function gameSide() {
+        const bounds = recognition.state.gameWindow;
+        if (!bounds || client.state.phase !== "InProgress") return null;
+        const game = screen.screenToDipRect(null, bounds);
+        return besideGame(
+          game,
+          screen.getDisplayMatching(game).workArea,
+          companionSizesNow().info,
+        );
+      }
+      function alignGameInfo() {
+        if (
+          !infoWindow ||
+          infoWindow.isDestroyed() ||
+          !infoWindow.isVisible() ||
+          userMoved.has("info") ||
+          savedPosition("info")
+        )
+          return;
+        const dest = gameSide();
+        if (!dest) return;
+        const before = infoWindow.getBounds();
+        if (before.x !== dest.x || before.y !== dest.y)
+          infoWindow.setBounds(dest);
       }
       async function placeCompanions(roles: CompanionRole[]) {
         const rect = await clientWindowRect();
@@ -1188,42 +1219,48 @@ else {
       screen.on("display-removed", repositionCompanions);
       screen.on("display-metrics-changed", repositionCompanions);
       /** 悬浮窗：定位到三张卡时盖住整个游戏画面并在卡片上标注，否则显示右上角列表面板。 */
-      let overlayCovering = false;
       function updateOverlay() {
         if (!overlay || overlay.isDestroyed()) return;
         const state = recognition.state;
         const bounds = state.gameWindow;
-        const located = Boolean(bounds) && (state.slots?.length ?? 0) === 3;
+        const options = storage.getSettings();
+        const located = Boolean(bounds) && state.slots?.length === 3;
+        const vote = Boolean(
+          bounds && options.surrenderOverlay && state.surrender,
+        );
+        const cards =
+          client.state.mode === "hex" &&
+          (state.status === "recognized" ||
+            (located &&
+              (state.status === "uncertain" || state.status === "scanning")));
         if (
-          !storage.getSettings().overlay ||
-          !(
-            state.status === "recognized" ||
-            (state.status === "uncertain" && located) ||
-            (state.status === "scanning" && bounds)
-          ) ||
+          !options.overlay ||
+          !(vote || cards) ||
+          client.state.status !== "connected" ||
           client.state.phase !== "InProgress" ||
-          client.state.mode !== "hex"
+          (state.championId && state.championId !== client.state.championId)
         ) {
-          overlay.hide();
+          if (overlay.isVisible()) overlay.hide();
           return;
         }
-        // 识别中保持上一次的显示方式，避免标注和面板来回跳。
-        const cover =
-          located || (state.status === "scanning" && overlayCovering);
-        if (cover && bounds) {
-          // 游戏窗口是物理像素，转换成 DIP 后整窗覆盖；窗口本身点击穿透、不抢焦点。
-          const rect = screen.screenToDipRect(null, {
-            x: bounds.x,
-            y: bounds.y,
-            width: bounds.width,
-            height: bounds.height,
-          });
-          overlay.setBounds(rect);
-          overlayCovering = true;
-          overlay.showInactive();
+        const showAt = (rect: WindowBounds) => {
+          if (!overlay || overlay.isDestroyed()) return;
+          const before = overlay.getBounds();
+          if (
+            before.x !== rect.x ||
+            before.y !== rect.y ||
+            before.width !== rect.width ||
+            before.height !== rect.height
+          )
+            overlay.setBounds(rect);
+          if (!overlay.isVisible()) overlay.showInactive();
+          // 游戏切回前台会改变顶层窗口顺序。重新置顶不激活助手。
+          overlay.moveTop();
+        };
+        if ((located || vote) && bounds) {
+          showAt(screen.screenToDipRect(null, bounds));
           return;
         }
-        overlayCovering = false;
         const point = bounds
           ? screen.screenToDipPoint({
               x: Math.round(bounds.x + bounds.width / 2),
@@ -1232,13 +1269,12 @@ else {
           : screen.getCursorScreenPoint();
         const display = screen.getDisplayNearestPoint(point),
           area = display.workArea;
-        overlay.setBounds({
+        showAt({
           x: area.x + area.width - 360,
           y: area.y + 28,
           width: 340,
           height: 365,
         });
-        overlay.showInactive();
       }
       client.on("state", (state) => {
         const previous = companions.snapshot();
@@ -1271,6 +1307,7 @@ else {
         });
       recognition.on("recognition", (state) => {
         broadcast("assistant:recognition", state);
+        if (state.gameWindow) alignGameInfo();
         updateOverlay();
       });
       globalShortcut.register("F6", () => {

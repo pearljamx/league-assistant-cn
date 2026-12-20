@@ -8,6 +8,7 @@ import type { Client } from "./client";
 import type { Storage } from "./storage";
 import type { AramHexProvider } from "./providers/aramhex";
 import { AppError } from "./errors";
+import { parseSurrender } from "../shared/surrender";
 
 export const idleRecognition = (): Recognition => ({
   status: "idle",
@@ -18,6 +19,9 @@ export const idleRecognition = (): Recognition => ({
   monitor: 0,
   updatedAt: new Date().toISOString(),
   gameWindow: undefined,
+  surrender: undefined,
+  waitingCatalog: false,
+  championId: null,
   slots: [],
 });
 /** 只接受三张、坐标都在 0–1 内的卡片位置；任何一项异常都整体丢弃。 */
@@ -54,7 +58,7 @@ export function parseSlots(raw: unknown): RecognitionSlot[] {
 export class RecognitionService extends EventEmitter {
   state = idleRecognition();
   private child: ChildProcessWithoutNullStreams | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
   private pending = new Map<
     number,
     {
@@ -70,6 +74,7 @@ export class RecognitionService extends EventEmitter {
   private context = "";
   private busy = false;
   private dictionary: Augment[] = [];
+  private nextCatalogCheck = 0;
   private stopped = false;
   private retryAt = 0;
   constructor(
@@ -86,21 +91,29 @@ export class RecognitionService extends EventEmitter {
   start() {
     this.stopped = false;
     this.contextChanged();
-    this.timer = setInterval(() => {
+    this.schedule();
+  }
+  private schedule() {
+    if (this.stopped) return;
+    if (this.timer) clearTimeout(this.timer);
+    // 从上一帧处理结束算起。耗时接近轮询间隔时也留出完整的阅读时间。
+    this.timer = setTimeout(async () => {
+      this.timer = null;
       if (
-        (this.storage.getSettings().autoRecognize ||
-          this.state.status === "recognized") &&
-        this.active() &&
+        (this.watchCards() || this.watchSurrender()) &&
         !this.busy &&
         Date.now() > this.retryAt
-      )
-        void this.scan(false).catch(() => {});
-    }, 900);
+      ) {
+        await this.scan(false).catch(() => {});
+      }
+      this.schedule();
+    }, 750);
   }
   stop() {
     this.stopped = true;
     this.epoch++;
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
     this.child?.kill();
     this.child = null;
     this.rejectPending();
@@ -113,6 +126,25 @@ export class RecognitionService extends EventEmitter {
       Boolean(this.client.state.championId)
     );
   }
+  private watchCards() {
+    return (
+      this.active() &&
+      (this.storage.getSettings().autoRecognize ||
+        this.state.status === "recognized" ||
+        this.state.status === "uncertain")
+    );
+  }
+  private watchSurrender() {
+    const options = this.storage.getSettings();
+    const state = this.client.state;
+    return Boolean(
+      options.overlay &&
+        options.surrenderOverlay &&
+        state.status === "connected" &&
+        state.region === "TENCENT" &&
+        state.phase === "InProgress",
+    );
+  }
   private publish(patch: Partial<Recognition>) {
     this.state = {
       ...this.state,
@@ -122,11 +154,38 @@ export class RecognitionService extends EventEmitter {
     this.emit("recognition", structuredClone(this.state));
   }
   private contextChanged() {
-    const context = `${this.client.state.status}:${this.client.state.summoner?.puuid}:${this.client.state.phase}:${this.client.state.mode}:${this.client.state.championId}:${this.storage.getSettings().monitor}:${this.storage.getSettings().band}`;
+    const { status, region, platform, summoner, phase, mode, championId } =
+      this.client.state;
+    const { monitor, band, autoRecognize } = this.storage.getSettings();
+    const context = [
+      status,
+      region,
+      platform,
+      summoner?.puuid,
+      phase,
+      mode,
+      championId,
+      monitor,
+      band,
+      autoRecognize,
+      this.watchSurrender(),
+    ].join(":");
     if (context === this.context) return;
     this.context = context;
     this.epoch++;
     this.dictionary = [];
+    this.nextCatalogCheck = 0;
+    this.retryAt = 0;
+    // 在读条期初始化本地模型，不截屏，首轮出卡无需再等待冷启动。
+    if (
+      !this.stopped &&
+      status === "connected" &&
+      region === "TENCENT" &&
+      phase === "GameStart" &&
+      mode === "hex" &&
+      autoRecognize
+    )
+      void this.request("prepare").catch(() => {});
     this.publish({
       ...idleRecognition(),
       message: this.active()
@@ -136,7 +195,6 @@ export class RecognitionService extends EventEmitter {
   }
   settingsChanged() {
     this.contextChanged();
-    if (!this.storage.getSettings().autoRecognize) this.epoch++;
   }
   private rejectPending() {
     for (const item of this.pending.values()) {
@@ -187,12 +245,19 @@ export class RecognitionService extends EventEmitter {
             !this.active()
           )
             return;
+          const slots = parseSlots(message.slots).map((slot) => ({
+            ...slot,
+            augmentId: null,
+          }));
           this.publish({
             status: "scanning",
-            message: "选项变化，正在重新识别",
+            surrender: undefined,
+            waitingCatalog: false,
+            championId: this.client.state.championId,
+            message: slots.length ? "已定位三张卡，正在识别" : "正在识别三选一",
             augmentIds: [],
             rawTexts: [],
-            slots: [],
+            slots,
             gameWindow: message.gameWindow,
           });
           return;
@@ -212,6 +277,7 @@ export class RecognitionService extends EventEmitter {
       this.child = null;
       this.rejectPending();
       this.publish({
+        ...idleRecognition(),
         status: "error",
         message: "识别组件启动失败，请检查安装是否完整。",
         augmentIds: [],
@@ -265,7 +331,9 @@ export class RecognitionService extends EventEmitter {
     return message.displays;
   }
   async scan(force = true): Promise<Recognition> {
-    if (!this.active())
+    const detectCards = force ? this.active() : this.watchCards();
+    const surrender = this.watchSurrender();
+    if (!detectCards && (force || !surrender))
       throw new AppError(
         "请在海克斯大乱斗对局中按 F6 识别；游戏需设为无边框或窗口模式。",
         "OCR_INVALID_PHASE",
@@ -274,18 +342,42 @@ export class RecognitionService extends EventEmitter {
     this.busy = true;
     const epoch = this.epoch;
     try {
-      if (!this.dictionary.length) {
-        const catalog = await this.data.catalog();
+      if (
+        detectCards &&
+        !this.dictionary.length &&
+        (force || Date.now() >= this.nextCatalogCheck)
+      ) {
+        const catalog = await this.data.recognitionCatalog();
         if (epoch !== this.epoch) return this.state;
         this.dictionary = catalog;
+        if (!catalog.length) {
+          // 首次使用或断网时不让统计下载挡住卡片定位和投降识别。
+          this.nextCatalogCheck = Date.now() + 5000;
+          void this.data
+            .catalog()
+            .then((names) => {
+              if (epoch === this.epoch && !this.dictionary.length)
+                this.dictionary = names;
+            })
+            .catch(() => {});
+        }
       }
-      if (this.state.status !== "recognized")
-        this.publish({ status: "scanning", message: "正在检查三选一画面" });
+      // 自动轮询本身不表示出现了三选一。等当前帧发来定位事件再弹窗。
+      if (force && this.state.status !== "recognized")
+        this.publish({
+          ...idleRecognition(),
+          status: "scanning",
+          message: "正在检查三选一画面",
+        });
       const message = await this.request("scan", {
         context: force
-          ? `${this.context}:manual:${++this.sequence}`
-          : this.context,
-        dictionary: this.dictionary.map(({ id, name }) => ({ id, name })),
+          ? `${epoch}:manual:${++this.sequence}`
+          : `${epoch}:${this.dictionary.length}`,
+        detectCards,
+        surrender,
+        dictionary: detectCards
+          ? this.dictionary.map(({ id, name }) => ({ id, name }))
+          : [],
         monitor: this.storage.getSettings().monitor,
         // 手动识别（F6）在没定位到卡片时退回整块区域 OCR。
         force,
@@ -300,24 +392,36 @@ export class RecognitionService extends EventEmitter {
       this.retryAt = 0;
       this.publish({
         status: result.status,
+        surrender:
+          surrender && result.status === "idle" && result.gameWindow
+            ? parseSurrender(result.surrender)
+            : undefined,
         message: result.message,
+        waitingCatalog:
+          result.status === "uncertain" && result.waitingCatalog === true,
         augmentIds:
           result.status === "recognized"
             ? result.cards.map((card: any) => Number(card.id))
             : [],
         rawTexts: result.cards?.map((card: any) => String(card.text)) ?? [],
         slots: ["recognized", "uncertain"].includes(result.status)
-          ? parseSlots(result.slots)
+          ? parseSlots(result.slots).map((slot) => ({
+              ...slot,
+              name: this.dictionary.find((row) => row.id === slot.augmentId)
+                ?.name,
+            }))
           : [],
         captureId: message.requestId,
+        championId: this.client.state.championId,
         monitor: result.monitor ?? 0,
         gameWindow: result.gameWindow,
       });
       return this.state;
     } catch (error) {
       if (epoch !== this.epoch) return this.state;
-      this.retryAt = Date.now() + 15000;
+      this.retryAt = Date.now() + 3000;
       this.publish({
+        ...idleRecognition(),
         status:
           error instanceof AppError && error.code === "OCR_NOT_INSTALLED"
             ? "unavailable"
@@ -333,6 +437,7 @@ export class RecognitionService extends EventEmitter {
       return this.state;
     } finally {
       this.busy = false;
+      if (force && this.timer) this.schedule();
     }
   }
   async manual(ids: number[]): Promise<Recognition> {

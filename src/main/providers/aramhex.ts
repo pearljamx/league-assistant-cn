@@ -9,6 +9,7 @@ import type {
 import { bytesRequest, jsonRequest } from "../http";
 import { AppError } from "../errors";
 import { CachedProvider } from "./cache";
+import { parseAugmentMap } from "./aramgg-snapshot";
 import type { Storage } from "../storage";
 
 const raw = "https://raw.githubusercontent.com/czgreat/aramhex-data";
@@ -100,6 +101,33 @@ export class AramHexProvider extends CachedProvider {
       bands,
       prefix: band === "all" ? "" : `bands/${band}/`,
     };
+  }
+  // 识别只需要已校验过的名称，不等待在线统计刷新。两个来源的统计仍各自独立。
+  async recognitionCatalog(): Promise<Augment[]> {
+    const [manifest, snapshot] = await Promise.all([
+      this.storage.cache<{ seq: number }>("aramhex-manifest-v1"),
+      this.storage.cache<{ raw: unknown }>("pjhex-v1:augments"),
+    ]);
+    const seq = manifest?.data?.seq;
+    const cached =
+      seq && Number.isSafeInteger(seq)
+        ? await this.storage.cache<
+            Record<string, { name: string; rarity: string }>
+          >(`aramhex:${seq}:augments.json`)
+        : null;
+    const names = new Map<number, Augment>();
+    for (const [id, item] of Object.entries(
+      parseAugmentMap(snapshot?.data?.raw),
+    ))
+      names.set(Number(id), {
+        id: Number(id),
+        name: item.name,
+        rarity: item.rarity,
+      });
+    if (cached?.data) {
+      for (const row of this.augmentNames(cached.data)) names.set(row.id, row);
+    }
+    return [...names.values()];
   }
   async catalog(): Promise<Augment[]> {
     const manifest = await this.snapshot();

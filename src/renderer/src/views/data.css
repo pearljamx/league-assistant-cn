@@ -637,6 +637,10 @@
 .tier-badge {
   font-weight: 650;
 }
+.tier-badge.t0 {
+  color: var(--purple);
+  background: var(--purple-soft);
+}
 .tier-badge.t2 {
   color: var(--green);
   background: var(--green-soft);

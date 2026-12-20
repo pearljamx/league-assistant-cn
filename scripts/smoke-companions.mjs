@@ -348,6 +348,103 @@ try {
   await info.screenshot({
     path: "artifacts/screenshots/companion-info-fixture.png",
   });
+  await info.evaluate(async () => {
+    window.rendererFixture.useFullAugments();
+    await window.rendererFixture.state({
+      phase: "GameStart",
+      mode: "hex",
+      championId: 22,
+    });
+    await window.assistant.selectCompanionChampion(null);
+    await window.assistant.saveSettings({
+      hexSource: "aramgg",
+      appearance: "dark",
+      autoRecognize: true,
+    });
+  });
+  await info.getByRole("tab", { name: "海克斯", exact: true }).click();
+  await expect(info.locator(".compact-augment")).toHaveCount(238);
+  await expect(info.locator(".tier-badge.t0").first()).toHaveText("T0");
+  await info.evaluate(() =>
+    window.rendererFixture.state({ phase: "InProgress" }),
+  );
+  await expect(info.locator(".live-strip")).toBeVisible();
+  const filters = info.getByRole("group", { name: "强化分级" });
+  for (const label of ["T0", "T1", "T2", "T3", "T4", "T5"]) {
+    await filters.getByRole("button", { name: label, exact: true }).click();
+    await expect(info.locator(".compact-augment")).toHaveCount(
+      label === "T5" ? 37 : 40,
+    );
+    await expect(info.locator(".tier-badge").first()).toHaveText(label);
+  }
+  await filters.getByRole("button", { name: "未分级" }).click();
+  await expect(info.locator(".compact-augment")).toHaveCount(1);
+  await expect(info.locator(".compact-augment")).toContainText("名录独有强化");
+  await expect(info.locator(".compact-augment")).toContainText("暂无统计");
+  await filters.getByRole("button", { name: "全部" }).click();
+  const input = info.getByRole("searchbox", { name: "搜索海克斯" });
+  await input.fill("斯237");
+  await expect(info.locator(".compact-augment")).toHaveCount(1);
+  await expect(info.locator(".compact-augment")).toContainText(
+    "测试海克斯 237",
+  );
+  await input.fill("");
+  await info.locator(".compact-augment").last().scrollIntoViewIfNeeded();
+  await expect(input).toBeInViewport();
+  await expect(info.locator(".compact-augment").last()).toBeInViewport();
+  await filters.getByRole("button", { name: "T5" }).click();
+  await expect(info.locator(".compact-augment").first()).toBeInViewport();
+  await filters.getByRole("button", { name: "全部" }).click();
+  await info.evaluate(() =>
+    window.rendererFixture.recognition({
+      status: "recognized",
+      championId: 22,
+      augmentIds: [1, 2, 3],
+      slots: [1, 2, 3].map((id, slot) => ({ slot, augmentId: id })),
+    }),
+  );
+  await expect(info.locator(".live-slots strong")).toHaveText([
+    "测试海克斯 1",
+    "测试海克斯 2",
+    "测试海克斯 3",
+  ]);
+  await expect(info.locator(".live-slots .recommended")).toHaveCount(1);
+  await expect(info.locator(".live-slots>div").nth(1)).toContainText("—");
+  const checkWidth = async () =>
+    expect(
+      await info.evaluate(() =>
+        Array.from(
+          document.querySelectorAll(
+            ".augment-tools,.grade-filters,.augment-scroll,.live-strip",
+          ),
+        )
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.className),
+      ),
+    ).toEqual([]);
+  await checkWidth();
+  await info.screenshot({
+    path: "artifacts/screenshots/companion-hex-ingame-dark.png",
+  });
+  await info.evaluate(() =>
+    window.assistant.saveSettings({ appearance: "light" }),
+  );
+  await info.screenshot({
+    path: "artifacts/screenshots/companion-hex-ingame-light.png",
+  });
+  await info.evaluate(() =>
+    window.rendererFixture.recognition({ status: "idle" }),
+  );
+  await expect(info.locator(".live-slots")).toHaveCount(0);
+  await info.getByRole("tab", { name: "符文", exact: true }).click();
+  await expect(info.locator(".compact-apply")).toHaveCount(0);
+  await info.evaluate(() =>
+    window.rendererFixture.state({ phase: "Reconnect" }),
+  );
+  await expect(info.locator(".live-strip")).toHaveCount(0);
+  report.checks.push(
+    "进入游戏保留英雄推荐，238 条可滚动搜索，T0–T5 与未分级可筛选，三卡左右顺序、清空及局中符文只读正确",
+  );
   await picker.evaluate(() =>
     window.rendererFixture.state({ phase: "Lobby", championId: null }),
   );

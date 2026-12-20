@@ -52,7 +52,7 @@ function setup() {
   const service = new RecognitionService(
     client as any,
     { getSettings: () => ({ ...defaults, autoRecognize: false }) } as any,
-    data as any,
+    { ...data, recognitionCatalog: data.catalog } as any,
     "",
     "",
     false,
@@ -105,7 +105,20 @@ it("当前画面变化先清空旧三卡，再接受新的识别结果", async (
   const request = process.requests[1];
   expect(service.state.augmentIds).toEqual([1, 2, 3]);
   const gameWindow = { x: -1920, y: 0, width: 1920, height: 1080 };
-  reply(process, request, { event: "changed", gameWindow });
+  const slots = [1, 2, 3].map((id, index) => ({
+    id,
+    centerX: 0.31 + 0.19 * index,
+    width: 0.17,
+    top: 0.15,
+    bottom: 0.65,
+    badgeY: 0.58,
+  }));
+  reply(process, request, { event: "changed", gameWindow, slots });
+  expect(service.state.slots?.map((s) => s.augmentId)).toEqual([
+    null,
+    null,
+    null,
+  ]);
   expect(service.state.status).toBe("scanning");
   expect(service.state.gameWindow).toEqual(gameWindow);
   expect(service.state.augmentIds).toEqual([]);

@@ -7,7 +7,7 @@ import { useAppearance } from "./useAppearance";
 
 useAppearance(settings);
 
-// #champion-picker 为常驻 Mini 小窗；#champion-info 为选人阶段的英雄信息窗。
+// Mini 在进入游戏时收起，英雄推荐窗持续到对局结束。
 const mini = location.hash === "#champion-picker";
 </script>
 

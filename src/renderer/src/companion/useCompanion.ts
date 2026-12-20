@@ -187,10 +187,22 @@ export function startCompanion(
     }
     onChange(account, previous);
   }
+  let gotState = false,
+    gotSettings = false,
+    gotCompanion = false;
   const stops = [
-    api.onState(accept),
-    api.onSettings((value) => (settings.value = value)),
-    api.onCompanionState((value) => (companion.value = value)),
+    api.onState((value) => {
+      gotState = true;
+      accept(value);
+    }),
+    api.onSettings((value) => {
+      gotSettings = true;
+      settings.value = value;
+    }),
+    api.onCompanionState((value) => {
+      gotCompanion = true;
+      companion.value = value;
+    }),
     // 官方查分窗口查到本人的结果后刷新显示。
     api.onHexdataScore(() => {
       if (options.rating) void loadRating();
@@ -203,9 +215,9 @@ export function startCompanion(
         unwrap(api.getSettings()),
         unwrap(api.getCompanionState()),
       ]);
-      settings.value = p;
-      companion.value = c;
-      accept(s);
+      if (!gotSettings) settings.value = p;
+      if (!gotCompanion) companion.value = c;
+      if (!gotState) accept(s);
     } catch (e) {
       error.value = (e as Error).message;
     }

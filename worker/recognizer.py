@@ -12,6 +12,7 @@ for _stream in (sys.stdin, sys.stdout, sys.stderr):
 
 from matching import choose_cards, match_title
 from cards import crop, detect_cards
+from surrender import observe_surrender
 
 ENGINE = None
 LAST_IMAGE = None
@@ -128,8 +129,13 @@ def scan_cards(command, image, regions, monitor_id, game_window):
         LAST_RESULT = {**LAST_RESULT, 'gameWindow': game_window, 'monitor': monitor_id}
         return LAST_RESULT
     LAST_IMAGE = LAST_RESULT = None
-    emit({'event': 'changed', 'requestId': command.get('requestId'), 'gameWindow': game_window})
+    # 位置已经确认，文字仍待核对。前端可以马上在新位置显示进度，不沿用旧评级。
+    emit({'event': 'changed', 'requestId': command.get('requestId'), 'gameWindow': game_window,
+          'slots': regions})
     dictionary = command.get('dictionary', [])
+    if not dictionary:
+        return {'status': 'uncertain', 'waitingCatalog': True, 'message': '已定位三张卡，正在等待强化词库',
+                'monitor': monitor_id, 'gameWindow': game_window, 'cards': [], 'slots': regions}
     titles = read_titles(image, regions)
     matches = [match_title(texts, dictionary) for texts in titles]
     for index, region in enumerate(regions):
@@ -142,7 +148,7 @@ def scan_cards(command, image, regions, monitor_id, game_window):
     found = [match for match in matches if match]
     recognized = len(found) == 3 and len({match['id'] for match in found}) == 3
     status = 'recognized' if recognized else 'uncertain'
-    message = '已识别三选一 · 已在卡片上标注' if recognized else '有卡片未可靠识别，请按 F6 重试或手动纠正'
+    message = '已识别三选一' if recognized else '有卡片未可靠识别，请按 F6 重试或手动纠正'
     LAST_IMAGE = signature
     LAST_RESULT = {
         'status': status, 'message': message, 'monitor': monitor_id, 'gameWindow': game_window,
@@ -198,10 +204,16 @@ def scan(command, sct):
         LAST_IMAGE = LAST_RESULT = None
         return {'status': 'error', 'message': '截屏为黑屏，请使用无边框或窗口模式', 'cards': [], 'slots': []}
     game_window = {'x': bounds['left'], 'y': bounds['top'], 'width': bounds['width'], 'height': bounds['height']}
-    regions = detect_cards(image)
+    regions = detect_cards(image) if command.get('detectCards', True) else []
     if len(regions) == 3:
         return scan_cards(command, image, regions, monitor_id, game_window)
-    if command.get('force'):
+    if command.get('surrender'):
+        vote = observe_surrender(image, ocr_rows)
+        if vote:
+            LAST_IMAGE = LAST_RESULT = None
+            return {'status': 'idle', 'message': '检测到本队投降投票', 'cards': [], 'slots': [],
+                    'monitor': monitor_id, 'gameWindow': game_window, 'surrender': vote}
+    if command.get('force') and command.get('detectCards', True):
         return scan_legacy(command, image, monitor_id, game_window)
     # 没有三张卡就不做 OCR：自动检测平时只花一次截图和一次像素统计。
     LAST_IMAGE = LAST_RESULT = None
@@ -217,13 +229,16 @@ def main():
         except Exception:
             pass
     import mss
-    with mss.mss() as sct:
+    with mss.MSS() as sct:
         for line in sys.stdin:
             request_id = None
             try:
                 command = json.loads(line)
                 request_id = command.get('requestId')
-                if command.get('command') == 'displays':
+                if command.get('command') == 'prepare':
+                    get_engine()
+                    emit({'requestId': request_id, 'ready': True})
+                elif command.get('command') == 'displays':
                     displays = [{'id': 0, 'name': '自动跟随游戏窗口', 'width': 0, 'height': 0}]
                     displays += [{'id': i, 'name': f'显示器 {i} · {m["width"]} × {m["height"]} ({m["left"]}, {m["top"]})', 'width': m['width'], 'height': m['height']} for i, m in enumerate(sct.monitors) if i]
                     emit({'requestId': request_id, 'displays': displays})

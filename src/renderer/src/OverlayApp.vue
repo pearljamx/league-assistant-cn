@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import BrandMark from "./components/BrandMark.vue";
+import SurrenderPanel from "./components/SurrenderPanel.vue";
 import { api, unwrap } from "./api";
+import { cardPresentation } from "./recognition-view";
 import { count, outdatedNote, percent, rarityName } from "./format";
 import {
   augmentGrades,
   gradeFromRank,
   shouldConsiderRefresh,
-  type AugmentGrade,
 } from "../../shared/augment-grade";
 import type {
   AramggChampion,
   AugmentRanking,
   ConnectionState,
   Recognition,
-  RecognitionSlot,
   Settings,
 } from "../../shared/types";
 
@@ -46,6 +46,7 @@ async function loadRanking() {
   ranking.value = null;
   aramgg.value = null;
   const championId = state.value?.championId ?? null;
+  if (!championId || state.value?.mode !== "hex") return;
   // 默认使用 aramgg；读取失败时仍显示国服 AramHex 样本。
   if (hexSource.value === "aramgg" && championId)
     void unwrap(api.getAramggChampion(championId))
@@ -86,11 +87,9 @@ const cards = computed(() =>
     .sort((a, b) => (b.smoothedWinRate ?? -1) - (a.smoothedWinRate ?? -1)),
 );
 watch(
-  () => state.value?.championId,
+  [() => state.value?.championId, () => state.value?.mode, band, hexSource],
   () => void loadRanking(),
 );
-watch(band, () => void loadRanking());
-watch(hexSource, () => void loadRanking());
 /** aramgg 三张卡：按腾讯国服推荐顺序排序，显示分级、位次与全球胜率。 */
 const aramggCards = computed(() => {
   const data = aramgg.value;
@@ -116,107 +115,24 @@ const cardGrades = computed(() =>
 );
 const refreshHint = computed(() => shouldConsiderRefresh(cardGrades.value));
 
-/**
- * 卡片标注（参考太农海克斯助手的游戏内标注方式）：识别进程给出三张卡在画面中的位置，
- * 悬浮窗盖住游戏画面，在每张卡下部画评级徽章。三张卡统一用同一个数据来源。
- */
-interface CardBadge {
-  slot: RecognitionSlot;
-  kind: "rated" | "unknown" | "nodata";
-  name: string;
-  grade: AugmentGrade | null;
-  winRate: number | null;
-  detail: string;
-  order: number;
-  best: boolean;
-}
-const coverMode = ref(false);
-/** 识别出的强化全部在 aramgg 数据里时用 aramgg，否则统一用国服 AramHex。 */
-const badgeUsesAramgg = computed(() => {
-  const data = aramgg.value;
-  if (hexSource.value !== "aramgg" || !data) return false;
-  if (data.championId !== state.value?.championId) return false;
-  return (recognition.value.slots ?? []).every(
-    (slot) =>
-      slot.augmentId === null ||
-      data.augments.some((row) => row.id === slot.augmentId),
-  );
-});
-const badges = computed<CardBadge[]>(() => {
-  const slots = recognition.value.slots ?? [];
-  const championId = state.value?.championId ?? 0;
-  if (slots.length !== 3 || !championId) return [];
-  const data = aramgg.value;
-  const rows = ranking.value?.championId === championId ? ranking.value : null;
-  const useAramgg = badgeUsesAramgg.value;
-  const list: CardBadge[] = slots.map((slot) => {
-    const id = slot.augmentId;
-    if (!id)
-      return {
-        slot,
-        kind: "unknown",
-        name: "未识别",
-        grade: null,
-        winRate: null,
-        detail: "按 F6 重试",
-        order: 9999,
-        best: false,
-      };
-    if (useAramgg) {
-      const row = data!.augments.find((item) => item.id === id)!;
-      return {
-        slot,
-        kind: "rated",
-        name: row.name,
-        grade: gradeFromRank(row.rank, row.total),
-        winRate: row.winRate,
-        detail: row.rank ? `国服第 ${row.rank} 位` : "国服未排序",
-        order: row.rank ?? 9999,
-        best: false,
-      };
-    }
-    const row = rows?.augments.find((item) => item.augment.id === id);
-    if (row)
-      return {
-        slot,
-        kind: "rated",
-        name: row.augment.name,
-        grade: hexGrades.value.get(id) ?? null,
-        winRate: row.winRate,
-        detail:
-          row.games === null
-            ? "暂无统计"
-            : `${count(row.games)} 场${row.lowSample ? " · 低样本" : ""}`,
-        order: row.smoothedWinRate === null ? 9999 : 1 - row.smoothedWinRate,
-        best: false,
-      };
-    const name = rows?.catalog.find((item) => item.id === id)?.name ?? "";
-    return {
-      slot,
-      kind: "nodata",
-      name,
-      grade: null,
-      winRate: null,
-      detail: "暂无该强化数据",
-      order: 9999,
-      best: false,
-    };
-  });
-  // 至少两张有评级且第一名唯一时标“推荐”。
-  const rated = list.filter((badge) => badge.grade && badge.order < 9999);
-  if (rated.length >= 2) {
-    const top = Math.min(...rated.map((badge) => badge.order));
-    const leaders = rated.filter((badge) => badge.order === top);
-    if (leaders.length === 1) leaders[0].best = true;
-  }
-  return list;
-});
+const presentation = computed(() =>
+  cardPresentation(
+    recognition.value,
+    state.value?.championId,
+    hexSource.value === "aramgg" ? aramgg.value : null,
+    ranking.value,
+  ),
+);
+const badges = computed(() => presentation.value.badges);
 const badgeRefresh = computed(() =>
   shouldConsiderRefresh(badges.value.map((badge) => badge.grade)),
 );
 const badgeSource = computed(() => {
   const data = aramgg.value;
-  if (badgeUsesAramgg.value && data)
+  if (recognition.value.status === "scanning") return "已定位三张卡，正在识别";
+  if (recognition.value.waitingCatalog)
+    return "已定位三张卡，正在等待本机强化词库";
+  if (presentation.value.useAramgg && data)
     return `评级：腾讯国服推荐顺序 · 胜率：aramgg 全球样本（不足 255 场留空）${
       outdatedNote(data.source)
         ? " · " + outdatedNote(data.source)
@@ -230,44 +146,44 @@ const captionTop = computed(() => {
   const tops = (recognition.value.slots ?? []).map((slot) => slot.top);
   return tops.length ? Math.max(0.02, Math.min(...tops) - 0.05) : 0.1;
 });
-watch(
-  () => recognition.value,
-  (value) => {
-    if ((value.slots?.length ?? 0) === 3) coverMode.value = true;
-    else if (value.status !== "scanning") coverMode.value = false;
-  },
-);
-onMounted(async () => {
+onMounted(() => {
+  // 初始读取和实时订阅并行。英雄目录下载慢时不能阻塞标注或回写旧帧。
+  let gotState = false,
+    gotSettings = false,
+    gotFrame = false;
+  function applySettings(value: Settings) {
+    band.value = value.band;
+    hexSource.value = value.hexSource ?? "aramgg";
+  }
   unsubscribe = [
-    api.onState((value) => (state.value = value)),
+    api.onState((value) => {
+      gotState = true;
+      state.value = value;
+    }),
     api.onSettings((value) => {
-      band.value = value.band;
-      hexSource.value = value.hexSource ?? "aramgg";
+      gotSettings = true;
+      applySettings(value);
     }),
     api.onRecognition((value) => {
+      gotFrame = true;
       recognition.value = value;
-      if (value.status === "recognized" && !ranking.value) void loadRanking();
     }),
   ];
-  const [currentState, currentSettings, currentRecognition, currentCatalog] =
-    await Promise.all([
-      api.getState(),
-      api.getSettings(),
-      api.getRecognition(),
-      api.getCatalog(),
-    ]);
-  if (currentSettings.ok && currentSettings.data) {
-    band.value = currentSettings.data.band;
-    hexSource.value = currentSettings.data.hexSource ?? "aramgg";
-  }
-  if (currentState.ok && currentState.data) state.value = currentState.data;
-  if (currentRecognition.ok && currentRecognition.data)
-    recognition.value = currentRecognition.data;
-  if (currentCatalog.ok && currentCatalog.data)
-    names.value = new Map(
-      currentCatalog.data.champions.map((hero) => [hero.id, hero.name]),
-    );
-  void loadRanking();
+  void api.getState().then((res) => {
+    if (!gotState && res.ok && res.data) state.value = res.data;
+  });
+  void api.getSettings().then((res) => {
+    if (!gotSettings && res.ok && res.data) applySettings(res.data);
+  });
+  void api.getRecognition().then((res) => {
+    if (!gotFrame && res.ok && res.data) recognition.value = res.data;
+  });
+  void api.getCatalog().then((res) => {
+    if (res.ok && res.data)
+      names.value = new Map(
+        res.data.champions.map((hero) => [hero.id, hero.name]),
+      );
+  });
 });
 onUnmounted(() => unsubscribe.forEach((stop) => stop()));
 </script>
@@ -287,7 +203,11 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
       <span v-if="badge.best" class="hex-pick">推荐</span>
       <div :class="['hex-badge', badge.kind, 'g-' + (badge.grade ?? 'none')]">
         <b class="hex-grade">{{
-          badge.kind === "rated" ? (badge.grade ?? "—") : "?"
+          recognition.status === "scanning"
+            ? "…"
+            : badge.kind === "rated"
+              ? (badge.grade ?? "—")
+              : "?"
         }}</b>
         <span class="hex-body">
           <strong>{{
@@ -306,11 +226,15 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
       <span>{{ badgeSource }} · F6 重新识别</span>
     </div>
   </div>
-  <div v-else-if="coverMode" class="overlay-cover">
+  <div v-else-if="recognition.slots?.length === 3" class="overlay-cover">
     <div class="cover-caption" style="top: 12%">
       <span>{{ recognition.message || "正在识别三选一…" }}</span>
     </div>
   </div>
+  <SurrenderPanel
+    v-else-if="recognition.surrender && state?.phase === 'InProgress'"
+    :vote="recognition.surrender"
+  />
   <div v-else class="overlay-shell">
     <div class="overlay-heading">
       <BrandMark :size="18" /><strong>三选一参考</strong
@@ -322,8 +246,8 @@ onUnmounted(() => unsubscribe.forEach((stop) => stop()));
         :key="card.id"
         :class="['overlay-card', { best: index === 0 && card.rank !== null }]"
       >
-        <span :class="['tier-badge', 't' + (card.tier ?? 0)]">{{
-          card.tier ? "T" + card.tier : "—"
+        <span :class="['tier-badge', 't' + (card.tier ?? 'none')]">{{
+          card.tier !== null ? "T" + card.tier : "—"
         }}</span>
         <div>
           <strong>{{ card.name }}</strong

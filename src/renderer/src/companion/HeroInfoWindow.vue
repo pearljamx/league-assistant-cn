@@ -12,7 +12,7 @@ import {
   catalog,
   companion,
   error,
-  hero,
+  hero as catalogHero,
   heroes,
   loadOverview,
   message,
@@ -27,16 +27,35 @@ import {
   view,
 } from "./useCompanion";
 import { augmentGrades } from "../../../shared/augment-grade";
+import {
+  companionAugments,
+  tierLabel,
+  type AugmentDirectory,
+} from "../../../shared/companion-augments";
+import AugmentList from "./AugmentList.vue";
+import RecognitionStrip from "./RecognitionStrip.vue";
 import { outdatedNote } from "../format";
 import type {
   AramggChampion,
   AugmentRanking,
-  AugmentStat,
   ItemOption,
   Recommendation,
 } from "../../../shared/types";
 
-// 英雄推荐窗：仅在英雄选择阶段出现。海克斯模式默认展示该英雄的强化推荐。
+// 从选人持续到对局结束。游戏中只读，手动浏览在进游戏时回到本人英雄。
+const inGame = computed(() =>
+  ["GameStart", "InProgress", "Reconnect"].includes(state.value.phase),
+);
+// 英雄图标或资料下载慢时仍可查看已同步英雄的统计和识别状态。
+const hero = computed(() => {
+  const id = companion.value.championId;
+  return (
+    catalogHero.value ??
+    (id
+      ? { id, name: "英雄 " + id, title: "资料加载中", alias: "", icon: "" }
+      : undefined)
+  );
+});
 type Tab = "augments" | "build" | "runes";
 const recommendation = ref<Recommendation | null>(null),
   ranking = ref<AugmentRanking | null>(null);
@@ -56,7 +75,27 @@ const cardAramgg = ref<Record<number, AramggChampion | null>>({});
 const useAramgg = computed(
   () => hexSource.value === "aramgg" && Boolean(aramgg.value),
 );
-const aramggTop = computed(() => (aramgg.value?.augments ?? []).slice(0, 10));
+const directory = ref<AugmentDirectory>({});
+const rows = computed(() =>
+  companionAugments(
+    useAramgg.value ? aramgg.value : null,
+    ranking.value,
+    directory.value,
+  ),
+);
+watch(useAramgg, async (enabled, _previous, onCleanup) => {
+  if (!enabled) return;
+  let current = true;
+  onCleanup(() => {
+    current = false;
+  });
+  try {
+    const next = await unwrap(api.getAramggAugments());
+    if (current) directory.value = next;
+  } catch {
+    /* 名录不可用时仍有英雄榜单和国服目录。 */
+  }
+});
 const aramggBuild = computed(() => aramgg.value?.builds[0] ?? null);
 let epoch = 0,
   cardEpoch = 0;
@@ -90,8 +129,6 @@ const ranked = (data: AugmentRanking | null | undefined) =>
   [...(data?.augments ?? [])].sort(
     (a, b) => (b.smoothedWinRate ?? -1) - (a.smoothedWinRate ?? -1),
   );
-const topAugments = computed(() => ranked(ranking.value).slice(0, 10));
-const grades = computed(() => augmentGrades(ranking.value?.augments ?? []));
 const cardTop = (id: number) => {
   const data = cardRankings.value[`${id}:${settings.value.band}`];
   const gradeMap = augmentGrades(data?.augments ?? []);
@@ -100,7 +137,6 @@ const cardTop = (id: number) => {
     .slice(0, 3)
     .map((row) => ({ row, grade: gradeMap.get(row.augment.id)! }));
 };
-const gradeOf = (row: AugmentStat) => grades.value.get(row.augment.id) ?? "—";
 
 async function loadHero() {
   const version = ++epoch,
@@ -199,7 +235,8 @@ async function applyRunes() {
   const index = runePreview.value,
     id = companion.value.championId,
     rec = recommendation.value;
-  if (index === null || !id || !rec) return;
+  if (index === null || !id || !rec || state.value.phase !== "ChampSelect")
+    return;
   applying.value = true;
   try {
     await unwrap(
@@ -248,6 +285,7 @@ onMounted(() => {
     (account, previous) => {
       if (account) void loadHero();
       if (previous.phase !== state.value.phase) {
+        if (state.value.phase !== "ChampSelect") runePreview.value = null;
         error.value = "";
         void loadCards();
       }
@@ -280,7 +318,9 @@ onUnmounted(() => {
         </button>
         <button
           aria-label="收起弹窗"
-          title="收起，下一阶段再出现"
+          :title="
+            inGame ? '本局收起，可在设置中重新打开' : '收起，下一阶段再出现'
+          "
           @click="act('hide')"
         >
           <X :size="15" />
@@ -303,8 +343,8 @@ onUnmounted(() => {
         </div>
         <ol v-if="hexSource === 'aramgg' && cardAramgg[id]">
           <li v-for="row in cardAramgg[id]!.augments.slice(0, 3)" :key="row.id">
-            <b :class="['tier-badge', 't' + (row.tier ?? 0)]">{{
-              row.tier ? "T" + row.tier : "—"
+            <b :class="['tier-badge', tierLabel(row.tier).toLowerCase()]">{{
+              tierLabel(row.tier)
             }}</b
             ><img
               v-if="row.iconUrl"
@@ -329,7 +369,7 @@ onUnmounted(() => {
     </main>
     <div v-else-if="!hero" class="companion-empty">
       <Swords :size="26" />
-      <strong>等待选择英雄</strong>
+      <strong>{{ inGame ? "正在同步本局英雄" : "等待选择英雄" }}</strong>
       <small>拿到英雄后显示海克斯推荐、出装与符文</small>
     </div>
     <template v-else>
@@ -352,6 +392,11 @@ onUnmounted(() => {
       >
         正在查看其他英雄 · 回到当前英雄
       </button>
+      <RecognitionStrip
+        v-if="state.phase === 'InProgress' && state.mode === 'hex'"
+        :aramgg="useAramgg ? aramgg : null"
+        :ranking="ranking"
+      />
       <nav class="info-tabs" role="tablist" aria-label="英雄推荐">
         <button
           v-for="item in tabs"
@@ -364,88 +409,42 @@ onUnmounted(() => {
           {{ item.name }}
         </button>
       </nav>
-      <main class="info-body">
-        <div v-if="loading" class="companion-empty small">
+      <main class="info-body" :class="{ 'all-augments': tab === 'augments' }">
+        <div
+          v-if="loading && (tab !== 'augments' || (!useAramgg && !ranking))"
+          class="companion-empty small"
+        >
           <RefreshCw class="spinning" :size="18" /><small
             >正在读取国服统计</small
           >
         </div>
         <template v-else-if="tab === 'augments'">
-          <div
-            class="info-source-switch"
-            role="group"
-            aria-label="海克斯数据来源"
-          >
-            <button
-              :class="{ active: hexSource === 'aramgg' }"
-              @click="save({ hexSource: 'aramgg' })"
-            >
-              aramgg
-            </button>
-            <button
-              :class="{ active: hexSource === 'aramhex' }"
-              @click="save({ hexSource: 'aramhex' })"
-            >
-              国服 AramHex
-            </button>
-          </div>
           <p
             v-if="hexSource === 'aramgg' && aramggError"
             class="info-note warn"
           >
-            aramgg 暂不可用：{{ aramggError }} 现显示国服 AramHex。
+            aramgg 暂不可用，现显示国服 AramHex。{{ aramggError }}
           </p>
-          <template v-if="useAramgg">
+          <AugmentList :key="hero.id" :rows="rows" :use-aramgg="useAramgg">
             <div
-              v-for="row in aramggTop"
-              :key="row.id"
-              class="compact-augment aramgg-augment"
+              class="info-source-switch"
+              role="group"
+              aria-label="海克斯数据来源"
             >
-              <b :class="['tier-badge', 't' + (row.tier ?? 0)]">{{
-                row.tier ? "T" + row.tier : "—"
-              }}</b
-              ><strong
-                ><img
-                  v-if="row.iconUrl"
-                  :src="row.iconUrl"
-                  alt=""
-                  class="mini-icon"
-                /><i v-else :class="['augment-dot', row.rarity]"></i
-                >{{ row.name }}</strong
-              ><span>{{ percent(row.winRate) }}</span
-              ><small>{{
-                row.games === null ? "样本不足" : row.games + " 场"
-              }}</small>
-            </div>
-            <p class="info-note">
-              顺序与分级：腾讯国服推荐（经 aramgg）；胜率：aramgg
-              全球上传样本，满 255 场才显示。
-            </p>
-          </template>
-          <template v-else>
-            <div
-              v-for="row in topAugments"
-              :key="row.augment.id"
-              class="compact-augment"
-            >
-              <b :class="['grade', gradeOf(row)]">{{ gradeOf(row) }}</b
-              ><strong
-                ><i :class="['augment-dot', row.augment.rarity]"></i
-                >{{ row.augment.name }}</strong
-              ><span>{{ percent(row.winRate) }}</span
-              ><small
-                >{{ row.games ?? "—" }} 场{{
-                  row.lowSample ? " · 低样本" : ""
-                }}</small
+              <button
+                :class="{ active: hexSource === 'aramgg' }"
+                @click="save({ hexSource: 'aramgg' })"
               >
+                aramgg
+              </button>
+              <button
+                :class="{ active: hexSource === 'aramhex' }"
+                @click="save({ hexSource: 'aramhex' })"
+              >
+                国服 AramHex
+              </button>
             </div>
-            <p v-if="!topAugments.length" class="compact-empty">
-              当前分组暂无强化统计
-            </p>
-            <p v-else class="info-note">
-              评级为本英雄强化内按平滑胜率的相对排名，低样本不定级；不是获胜概率。
-            </p>
-          </template>
+          </AugmentList>
         </template>
         <template v-else-if="tab === 'build'">
           <section
@@ -555,6 +554,7 @@ onUnmounted(() => {
                 /><small v-else>{{ perk }}</small></span
               >
               <button
+                v-if="state.phase === 'ChampSelect'"
                 class="compact-apply"
                 :disabled="state.status !== 'connected'"
                 @click="runePreview = index"
@@ -577,13 +577,24 @@ onUnmounted(() => {
                 " · " +
                 (outdatedNote(aramgg!.source) ||
                   (aramgg?.source.dataVersion ?? ""))
-              : ranking?.source.name
+              : ranking
+                ? ranking.source.name +
+                  " · " +
+                  {
+                    all: "全部样本",
+                    casual: "娱乐组",
+                    mid: "中分组",
+                    high: "高分组",
+                  }[settings.band]
+                : "国服 AramHex"
             : recommendation?.source.name
         }}
         ·
         {{
           (tab === "augments"
-            ? ranking?.source.date
+            ? useAramgg
+              ? aramgg?.source.date
+              : ranking?.source.date
             : recommendation?.source.date
           )?.slice(0, 10) || "日期未提供"
         }}
@@ -596,7 +607,9 @@ onUnmounted(() => {
       {{ message }}
     </p>
     <div
-      v-if="runePreview !== null && recommendation"
+      v-if="
+        state.phase === 'ChampSelect' && runePreview !== null && recommendation
+      "
       class="companion-modal"
       role="dialog"
       aria-label="应用前确认符文"

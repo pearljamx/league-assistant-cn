@@ -2,6 +2,16 @@
 
 2026-12-20 更新。只记录实际结果，实战验收单独列出。
 
+## v0.6.2 局内推荐、三选一提示与投降面板
+
+- 本地通过 `npm run typecheck`、`npm test`（28 个文件，236 项）、`npm run ocr:test`（29 项）、`npm run ocr:build` 和 `npm run build:win`。
+- 构建后依次通过 test:overlay、test:companions、test:renderer、test:appearance、test:history、test:live、test:desktop、test:portable。前六组使用隔离模拟环境，后两组只读检查连接。未测试真实客户端写操作。
+- 额外使用本机缓存的佐伊数据检查 320×420、360×600、620×700 三种尺寸。aramgg 与可用目录合并后共 239 项，能搜索并滚动。合成数据另测 T0～T5、未分级、切换来源、进局与重连。条数和分级以实际数据为准。
+- 三选一用本地正式词库，未填参考答案。在 720、1080、1440、1600、2160 像素高度均正确识别“终极九头蛇、无限循环往复、泰坦的坚决”。原图 2560×1600、桌面 125% 缩放下，徽章落在卡片下部。对真实渲染的识别中画面及已标注画面重复识别，结果一致。
+- 投降截图中仅核对游戏原生五格，读取到赞成 4、反对 0、未显示 1、本人赞成。多种缩放回放和匿名名单测试通过。未观察到不能当成未投或反对。其他程序面板上的名字不能作为校验依据。
+- 从安装程序提取的 700 个文件与未压缩目录逐项核对 SHA-256。提取的识别程序通过健康检查、预热、显示器查询及三个尺寸的合成识别。未覆盖本机旧版。
+- 仍需在真实游戏中确认首次弹窗、刷新后重新识别、重连和不同 HUD 缩放下的投票面板。截图回放不能证明当时未弹窗的唯一原因，不能推断匿名发起人或逐人混合票。
+
 ## v0.6.1 结算回房与实时单局详情
 
 [公开预发布](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.1) · [版本提交 1179cac](https://github.com/pearljamx/league-assistant-cn/commit/1179cacb14f89f76829dff85dfa452eed42ac182) · [Windows CI 50608897265](https://github.com/pearljamx/league-assistant-cn/actions/runs/50608897265)

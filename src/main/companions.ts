@@ -1,6 +1,6 @@
 import type { CompanionState, ConnectionState } from "../shared/types";
 
-/** picker 为常驻 Mini 小窗，info 为仅在英雄选择阶段出现的英雄信息窗。 */
+/** picker 进入游戏时收起，info 从选人一直显示到对局结束。 */
 export type CompanionRole = "picker" | "info";
 export interface WindowBounds {
   x: number;
@@ -23,12 +23,7 @@ export const companionLimits = {
   maxWidth: 1200,
   maxHeight: 1400,
 };
-const hiddenPhases = [
-  "GameStart",
-  "InProgress",
-  "Reconnect",
-  "WaitingForStats",
-];
+const playing = new Set(["GameStart", "InProgress", "Reconnect"]);
 
 /** All coordinates here are Electron device-independent pixels, including negative monitors. */
 export function companionBounds(
@@ -121,6 +116,28 @@ export function alignToClient(
   return fallback;
 }
 
+/** 窗口化游戏两侧有空间时，把未手动定位的推荐窗放在游戏画面外。坐标均为 DIP。 */
+export function besideGame(
+  game: WindowBounds,
+  area: WindowBounds,
+  size: CompanionSizes["info"],
+) {
+  const right = game.x + game.width + 8,
+    left = game.x - size.width - 8;
+  const x = right + size.width <= area.x + area.width ? right : left;
+  if (
+    x < area.x ||
+    x + size.width > area.x + area.width ||
+    size.height > area.height
+  )
+    return null;
+  return {
+    x,
+    y: Math.max(area.y, Math.min(game.y, area.y + area.height - size.height)),
+    ...size,
+  };
+}
+
 /** Pure session state: dismissals last until the next client phase/account, not each poll. */
 export class CompanionController {
   state: CompanionState = { championId: null, followingClient: true };
@@ -131,7 +148,9 @@ export class CompanionController {
   private phase = "None";
   private dismissed = new Set<CompanionRole>();
   update(client: ConnectionState) {
-    const context = `${client.status}:${client.region}:${client.summoner?.puuid}:${client.phase}`;
+    // 同一局读条、游戏和重连共享收起状态，不因轮询或重连反复弹出。
+    const phase = playing.has(client.phase) ? "playing" : client.phase;
+    const context = `${client.status}:${client.region}:${client.platform}:${client.summoner?.puuid}:${phase}`;
     if (context !== this.context) {
       this.context = context;
       this.dismissed.clear();
@@ -142,11 +161,8 @@ export class CompanionController {
     this.lastChampion = this.clientChampion = champion;
     if (this.state.followingClient) this.state.championId = champion;
     this.phase = client.phase;
-    // 客户端一连接（包括刚打开、尚未进房间）就显示 Mini 窗；进入游戏后收起。
     this.eligible =
-      client.status === "connected" &&
-      client.region === "TENCENT" &&
-      !hiddenPhases.includes(client.phase);
+      client.status === "connected" && client.region === "TENCENT";
     return this.snapshot();
   }
   select(championId: number | null) {
@@ -164,7 +180,9 @@ export class CompanionController {
       this.eligible &&
       enabled &&
       !this.dismissed.has(role) &&
-      (role === "picker" || this.phase === "ChampSelect")
+      (role === "picker"
+        ? !playing.has(this.phase) && this.phase !== "WaitingForStats"
+        : this.phase === "ChampSelect" || playing.has(this.phase))
     );
   }
   dismiss(role: CompanionRole) {

@@ -269,7 +269,7 @@ export interface AramggAugment {
   name: string;
   rarity: string;
   iconUrl: string | null;
-  /** 腾讯国服推荐分级 1–5，1 最强。 */
+  /** 腾讯国服推荐分级，原样显示 T0–T5，空值为未分级。 */
   tier: number | null;
   /** 腾讯国服推荐顺序，从 1 开始。 */
   rank: number | null;
@@ -402,6 +402,8 @@ export interface Settings {
   autoRecognizeV2?: boolean;
   monitor: number;
   overlay: boolean;
+  /** 只在前台对局中读取投降框的可见票数和本人选择。 */
+  surrenderOverlay?: boolean;
   companionWindows?: boolean;
   /** 用户调整过的客户端小窗尺寸（DIP）。 */
   companionSize?: Partial<
@@ -528,7 +530,16 @@ export interface HexdataManualScore {
   generatedAt?: string | null;
 }
 /** 识别到的一张卡在游戏画面中的位置（相对比例 0–1），悬浮窗据此在卡片上标注。 */
+export interface SurrenderVote {
+  yes: number;
+  no: number;
+  own: "started" | "yes" | "no" | "unknown";
+  left: number;
+  bottom: number;
+}
 export interface RecognitionSlot {
+  /** 仅来自已匹配的强化目录。 */
+  name?: string;
   slot: number;
   /** 未可靠识别时为空，悬浮窗显示“未识别”。 */
   augmentId: number | null;
@@ -540,6 +551,10 @@ export interface RecognitionSlot {
   badgeY: number;
 }
 export interface Recognition {
+  surrender?: SurrenderVote;
+  waitingCatalog?: boolean;
+  /** 本帧对应的本人英雄，避免跨英雄显示旧标注。 */
+  championId?: number | null;
   gameWindow?: { x: number; y: number; width: number; height: number };
   /** 三张卡的位置；手动比较或未定位到卡片时为空。 */
   slots?: RecognitionSlot[];

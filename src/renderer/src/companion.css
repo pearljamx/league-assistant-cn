@@ -633,6 +633,15 @@ body:has(.companion-shell) {
   overflow: auto;
   padding: 10px 12px;
 }
+.info-body.all-augments {
+  display: flex;
+  flex-direction: column;
+  padding-top: 6px;
+  padding-bottom: 0;
+}
+.info-body.all-augments .info-note.warn {
+  margin: 0 0 6px;
+}
 .info-row {
   padding: 6px 0 8px;
   border-bottom: 1px solid var(--line);

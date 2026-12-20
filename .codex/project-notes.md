@@ -203,3 +203,9 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - 实时卡片入口位于 `views/LiveGameView.vue`。点玩家打开战绩标签，点战绩行按原始比赛编号调用 `getMatch`。弹窗复用 MatchCard 和焦点指令。同局详情核对双方身份，切号、切区、阶段变化或玩家离场后清除。
 - 先运行 `npm test`、`npm run build`，再跑 test:live、test:history、test:renderer、test:appearance、test:companions 和 test:overlay。详见 [验收记录](../docs/verification.md)。
 - 已发布 [v0.6.1](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.1)，GitHub 预发布 ID 489885304，标签 1179cac，Windows CI 50608897265 通过。三个公开附件和标签源代码全部比对通过。隔离运行 0.6.0 安装版副本已通过下载校验，未执行覆盖安装。
+
+## 2026-12-20 v0.6.2 局内推荐与投票
+
+- 桌面窗显隐看 src/main/companions.ts，实际位置和悬浮层看 src/main/index.ts。GameStart、InProgress、Reconnect 共用一次关闭状态，手动位置优先，未手动摆放时按游戏窗口物理坐标转 DIP 并尝试靠边。
+- 强化目录在 src/shared/companion-augments.ts。aramgg 按英雄榜单补全可用目录，T0 是合法值，缺榜单记录显示未分级。AramHex 保留 S～D。局中三选一共用 src/renderer/src/recognition-view.ts，按左中右显示同一来源的数据。
+- 识别服务优先读本地目录，网络补词不阻塞定位。设置 → 多窗口管理游戏内悬浮窗和投降面板，设置 → 海克斯识别管理自动检测及显示器。投票只在前台游戏画面中读取，不保存画面，无法确定的逐人投票用未观察到表示。

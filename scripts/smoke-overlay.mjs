@@ -5,7 +5,7 @@ import { existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const env = { ...process.env };
+const env = { ...process.env, FIXTURE_LIVE_FULL: "1" };
 delete env.ELECTRON_RUN_AS_NODE;
 mkdirSync("artifacts/screenshots", { recursive: true });
 const report = {
@@ -38,9 +38,11 @@ try {
         width: 1280,
         height: 720,
         useContentSize: true,
-        show: true,
-        webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
+        frame: false, transparent: true, focusable: false, movable:false, resizable:false, show: false,
+        webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
       });
+      window.setIgnoreMouseEvents(true);
+      window.showInactive();
       void window.loadFile(page, { hash: "overlay" });
     },
     {
@@ -97,6 +99,12 @@ try {
   report.checks.push("按当前英雄的国服样本给出 S–D 评级，唯一最佳标“推荐”，并标明数据来源");
   await capture("overlay-badges-aramhex");
 
+  await show({ status: "scanning", slots });
+  await expect(overlay.locator(".hex-grade")).toHaveText(["…","…","…"]);
+  await expect(overlay.locator(".hex-pick")).toHaveCount(0);
+  await expect(overlay.locator(".cover-caption")).toContainText("已定位三张卡");
+  report.checks.push("首次定位即显示三处进度，重识别不使用上一帧的评级或推荐");
+
   await overlay.evaluate(() => window.assistant.saveSettings({ hexSource: "aramgg" }));
   await show({
     augmentIds: [],
@@ -115,6 +123,26 @@ try {
   await expect(overlay.locator(".hex-badge")).toHaveCount(0);
   await expect(overlay.locator(".overlay-shell .overlay-card")).toHaveCount(3);
   report.checks.push("没有卡片位置时（F6 整块识别兜底）仍显示原来的列表面板");
+
+  const vote = {yes:4, no:0, own:"yes", left:.84, bottom:.71};
+  await show({status:"idle",slots:[],surrender:vote});
+  const panel=overlay.locator(".surrender-panel");
+  await expect(panel.locator("li")).toHaveCount(5);
+  await expect(panel.locator("li .yes")).toHaveCount(1);
+  await expect(panel.locator("li .unknown")).toHaveCount(4);
+  await expect(panel).toContainText("发起人未公开");
+  await expect(panel).toContainText("赞成 4");
+  await expect(overlay.locator(".overlay-shell,.hex-badge")).toHaveCount(0);
+  const bounds=await panel.boundingBox();
+  if(bounds.x<0 || bounds.y<0 || bounds.x+bounds.width>=vote.left*viewport.width) throw Error("投降面板挡住了游戏原窗");
+  await overlay.screenshot({path:"artifacts/screenshots/surrender-fixture.png", clip:bounds, timeout:5000});
+  await show({status:"idle",slots:[],surrender:{...vote, no:1, own:"no"}});
+  await expect(panel.locator("li .yes")).toHaveCount(4);
+  await expect(panel.locator("li .no")).toHaveCount(1);
+  await expect(panel).toContainText("依据票数");
+  await show({status:"idle",slots:[]});
+  await expect(panel).toHaveCount(0);
+  report.checks.push("本队五人，匿名不猜测，含本人明确选择与全员可确定结果，投票结束及时收起");
 } catch (error) {
   report.errors.push(error.message);
 } finally {

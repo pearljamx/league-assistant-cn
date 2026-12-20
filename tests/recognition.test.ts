@@ -11,6 +11,7 @@ function setup() {
       phase: "InProgress",
       mode: "hex",
       championId: 202,
+      region: "TENCENT",
       summoner: { puuid: "account-a" },
     },
   });
@@ -19,7 +20,10 @@ function setup() {
     name: `强化${id}`,
     rarity: "gold",
   }));
-  const data = { catalog: vi.fn(async () => catalog) };
+  const data = {
+    catalog: vi.fn(async () => catalog),
+    recognitionCatalog: vi.fn(async () => catalog),
+  };
   const service = new RecognitionService(
     client as any,
     { getSettings: () => settings } as any,
@@ -34,6 +38,118 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("投降观察能独立于海克斯工作，关闭开关及时清空且不继续轮询", async () => {
+  vi.useFakeTimers();
+  const { service, client, settings, data } = setup();
+  client.state.mode = "rift";
+  const request = vi.spyOn(service as any, "request").mockResolvedValue({
+    requestId: 3,
+    result: {
+      status: "idle",
+      cards: [],
+      slots: [],
+      gameWindow: { x: 0, y: 0, width: 1920, height: 1080 },
+      surrender: { yes: 3, no: 1, own: "yes", left: 0.8, bottom: 0.69 },
+    },
+  });
+  service.start();
+  await vi.advanceTimersByTimeAsync(800);
+  expect(data.catalog).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledWith(
+    "scan",
+    expect.objectContaining({
+      detectCards: false,
+      surrender: true,
+      dictionary: [],
+    }),
+  );
+  expect(service.state.surrender?.yes).toBe(3);
+  settings.surrenderOverlay = false;
+  service.settingsChanged();
+  expect(service.state.surrender).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(1800);
+  expect(request).toHaveBeenCalledTimes(1);
+  service.stop();
+});
+
+it("自动轮询无卡时不闪窗，读条预热不截图，耗时接近轮询周期仍给出完整阅读间隔", async () => {
+  vi.useFakeTimers();
+  const { service, client, settings } = setup();
+  settings.autoRecognize = true;
+  client.state.phase = "GameStart";
+  const request = vi
+    .spyOn(service as any, "request")
+    .mockResolvedValueOnce({ ready: true })
+    .mockResolvedValueOnce({
+      requestId: 1,
+      result: {
+        status: "idle",
+        cards: [],
+        gameWindow: { x: 0, y: 0, width: 1920, height: 1080 },
+      },
+    })
+    .mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 740));
+      return {
+        requestId: 2,
+        result: {
+          status: "recognized",
+          cards: [1, 2, 3].map((id) => ({ id, text: String(id) })),
+        },
+      };
+    });
+  const states: string[] = [];
+  service.on("recognition", (frame) => states.push(frame.status));
+  service.start();
+  expect(request).toHaveBeenCalledWith("prepare");
+  client.state.phase = "InProgress";
+  client.emit("state");
+  await vi.advanceTimersByTimeAsync(2250);
+  expect(service.state.augmentIds).toEqual([1, 2, 3]);
+  expect(states).not.toContain("scanning");
+  await vi.advanceTimersByTimeAsync(650);
+  expect(request).toHaveBeenCalledTimes(3);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(request).toHaveBeenCalledTimes(4);
+  service.stop();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("无本机词库时不中断本帧定位，后台目录返回后自动再次匹配", async () => {
+  const { service, data } = setup();
+  data.recognitionCatalog.mockResolvedValueOnce([]);
+  const request = vi
+    .spyOn(service as any, "request")
+    .mockResolvedValue({
+      requestId: 1,
+      result: {
+        status: "uncertain",
+        waitingCatalog: true,
+        slots: [],
+        cards: [],
+      },
+    });
+  await service.scan();
+  expect(request).toHaveBeenNthCalledWith(
+    1,
+    "scan",
+    expect.objectContaining({
+      dictionary: [],
+      context: expect.not.stringContaining("account-a"),
+    }),
+  );
+  expect(service.state.waitingCatalog).toBe(true);
+  await service.scan(false);
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    "scan",
+    expect.objectContaining({
+      dictionary: expect.arrayContaining([{ id: 4, name: "强化4" }]),
+    }),
+  );
+  service.stop();
+});
 it("完整名称目录允许比较当前英雄没有统计的强化", async () => {
   const { service } = setup();
   const manual = await service.manual([1, 2, 4]);

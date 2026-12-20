@@ -14,6 +14,7 @@ export async function smokeProfile() {
       autoCheckUpdate: false,
       autoRecognize: false,
       autoRecognizeV2: true,
+      surrenderOverlay: false,
       companionWindows: false,
     }),
     "utf8",

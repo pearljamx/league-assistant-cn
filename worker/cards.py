@@ -110,7 +110,7 @@ def detect_cards(image):
             'bottom': round(bottom, 4),
             'width': round(w, 4),
             # 评级徽章放在卡片下部的空白处（描述文字下方）。
-            'badgeY': round(_clamp(top + h * .78, .10, .92), 4),
+            'badgeY': round(_clamp(top + h * .87, .10, .92), 4),
         })
     return regions
 

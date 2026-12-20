@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   CompanionController,
   alignToClient,
+  besideGame,
   companionBounds,
 } from "../src/main/companions";
 import { initialState } from "../src/main/client";
@@ -12,7 +13,22 @@ const client = () => ({
   region: "TENCENT",
   phase: "Lobby",
 });
-it("客户端刚打开即显示 Mini 窗，英雄信息窗只在选人阶段出现", () => {
+it("窗口化 2560×1600 换算为 125% DIP 后自动放右侧，右侧不足尝试左侧，全屏不强行重排", () => {
+  const game = { x: 512, y: 224, width: 2048, height: 1280 };
+  const area = { x: 0, y: 0, width: 3072, height: 1680 };
+  const size = { width: 360, height: 600 };
+  expect(besideGame(game, area, size)).toEqual({ x: 2568, y: 224, ...size });
+  expect(besideGame({ ...game, x: 1000 }, area, size)).toEqual({
+    x: 632,
+    y: 224,
+    ...size,
+  });
+  expect(besideGame(area, area, size)).toBeNull();
+  expect(
+    besideGame({ ...game, x: -2560 }, { ...area, x: -3072 }, size)?.x,
+  ).toBe(-504);
+});
+it("客户端刚打开即显示 Mini 窗，英雄推荐窗从选人阶段出现", () => {
   const model = new CompanionController(),
     state = client();
   model.update({ ...state, phase: "None" });
@@ -27,7 +43,7 @@ it("客户端刚打开即显示 Mini 窗，英雄信息窗只在选人阶段出�
   expect(model.visible("picker", true)).toBe(true);
   expect(model.visible("info", true)).toBe(true);
 });
-it("单窗收起持续到下一阶段，进入游戏和断线隐藏", () => {
+it("进入游戏仅保留英雄推荐窗，结算、断线和非国服隐藏", () => {
   const model = new CompanionController(),
     state = client();
   model.update(state);
@@ -45,12 +61,34 @@ it("单窗收起持续到下一阶段，进入游戏和断线隐藏", () => {
   ]) {
     model.update({ ...state, phase });
     expect(model.visible("picker", true)).toBe(false);
-    expect(model.visible("info", true)).toBe(false);
+    expect(model.visible("info", true)).toBe(phase !== "WaitingForStats");
+    expect(model.visible("info", false)).toBe(false);
   }
-  model.update({ ...state, status: "disconnected" });
+  model.update({ ...state, phase: "InProgress", status: "disconnected" });
+  expect(model.visible("info", true)).toBe(false);
   expect(model.visible("picker", true)).toBe(false);
   model.update({ ...state, region: "RIOT" });
   expect(model.visible("picker", true)).toBe(false);
+});
+it("进游戏恢复本人英雄，手动收起后重连不打扰，支持重开和下一局自动显示", () => {
+  const model = new CompanionController();
+  const state = { ...client(), championId: 142 };
+  model.update({ ...state, phase: "ChampSelect" });
+  model.select(22);
+  expect(model.update({ ...state, phase: "GameStart" }).championId).toBe(142);
+  model.dismiss("info");
+  for (const phase of ["InProgress", "Reconnect", "InProgress"]) {
+    model.update({ ...state, phase });
+    expect(model.visible("info", true)).toBe(false);
+  }
+  model.reopen();
+  expect(model.visible("info", true)).toBe(true);
+  model.dismiss("info");
+  model.update({ ...state, phase: "EndOfGame" });
+  model.update({ ...state, phase: "ChampSelect" });
+  expect(model.visible("info", true)).toBe(true);
+  model.update({ ...state, phase: "InProgress", region: "RIOT" });
+  expect(model.visible("info", true)).toBe(false);
 });
 it("手动浏览不会被相同轮询覆盖，客户端换英雄后恢复跟随", () => {
   const model = new CompanionController(),

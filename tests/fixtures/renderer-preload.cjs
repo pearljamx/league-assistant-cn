@@ -66,6 +66,7 @@ const idle = () => ({
 });
 let recognition = idle(),
   delay = 0;
+let fullAugments = false;
 const names = ["测试强化甲", "测试强化乙", "测试强化丙", "测试强化丁"];
 const catalog = names.map((name, index) => ({
   id: index + 1,
@@ -664,11 +665,20 @@ const api = {
   },
   getAramggStatus: () => ok(aramggStatus),
   saveAramggKey: () => ok(aramggStatus),
-  getAramggChampion: (championId) => ok(aramggChampion(championId)),
+  getAramggChampion: (championId) => {
+    const data = aramggChampion(championId);
+    if (fullAugments) {
+      data.augments = Array.from({ length: 237 }, (_, index) => ({
+        ...aramggRow(index+1, index + 1, Math.floor(index / 40), index === 1 ? null : .503),
+        total: 237, name: "测试海克斯 " + (index+1),
+      }));
+    }
+    return ok(data);
+  },
   getAramggAugments: () =>
     ok(
       Object.fromEntries(
-        catalog.map((item) => [
+        (fullAugments ? [...catalog,{id:238,name:"名录独有强化",rarity:"silver"}] : catalog).map((item) => [
           item.id,
           { name: item.name, rarity: item.rarity, iconUrl: null },
         ]),
@@ -743,6 +753,7 @@ if (companionMode)
 contextBridge.exposeInMainWorld("assistant", api);
 contextBridge.exposeInMainWorld("rendererFixture", {
   liveCalls: () => liveCalls,
+  useFullAugments: () => { fullAugments = true; },
   nextDetail: (options) => {
     nextDetail = options;
   },

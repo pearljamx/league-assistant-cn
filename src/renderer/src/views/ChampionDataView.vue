@@ -870,8 +870,8 @@ defineExpose({ refresh });
                 }}
               </h3>
               <strong
-                ><span :class="['tier-badge', 't' + (card.tier ?? 0)]">{{
-                  card.tier ? "T" + card.tier : "—"
+                ><span :class="['tier-badge', 't' + (card.tier ?? 'none')]">{{
+                  card.tier !== null ? "T" + card.tier : "—"
                 }}</span>
                 第 {{ card.rank ?? "—" }} / {{ card.total ?? "—" }}</strong
               >
@@ -995,8 +995,8 @@ defineExpose({ refresh });
                 <span :class="['rarity-label', row.rarity]">{{
                   rarityName(row.rarity)
                 }}</span
-                ><span :class="['tier-badge', 't' + (row.tier ?? 0)]">{{
-                  row.tier ? "T" + row.tier : "—"
+                ><span :class="['tier-badge', 't' + (row.tier ?? 'none')]">{{
+                  row.tier !== null ? "T" + row.tier : "—"
                 }}</span
                 ><strong class="accent-text tabular">{{
                   percent(row.winRate)

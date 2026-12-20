@@ -30,7 +30,7 @@ if args.allow_reference_names:
             supplemented.append(name)
             dictionary.append({'id': -len(supplemented), 'name': name, 'rarity': 'reference'})
 recognizer.get_engine()
-for height in (720, 1080, 1440, 2160):
+for height in sorted({720, 1080, 1440, 2160, image.shape[0]}):
     width = round(image.shape[1] / image.shape[0] * height)
     scaled = cv2.resize(image, (width, height))
     recognizer.LAST_IMAGE = recognizer.LAST_RESULT = None

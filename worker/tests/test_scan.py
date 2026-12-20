@@ -63,10 +63,21 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(result['status'], 'recognized')
         self.assertEqual([card['id'] for card in result['cards']], [1, 2, 3])
         self.assertEqual([slot['id'] for slot in result['slots']], [1, 2, 3])
+        change = recognizer.emit.call_args.args[0]
+        self.assertEqual(change['event'], 'changed')
+        self.assertEqual(len(change['slots']), 3)
+        self.assertTrue(all('id' not in slot for slot in change['slots']))
         for slot, center in zip(result['slots'], CENTERS):
             self.assertAlmostEqual(slot['centerX'], center, delta=.01)
             self.assertTrue(slot['top'] < slot['badgeY'] < slot['bottom'])
         self.assertEqual(self.engine.call_count, 1)
+
+    def test_missing_dictionary_still_locates_without_inference(self):
+        first = self.scan(dictionary=[])
+        self.assertTrue(first['waitingCatalog'])
+        self.assertEqual(len(first['slots']), 3)
+        self.engine.assert_not_called()
+        self.assertEqual(self.scan()['status'], 'recognized')
 
     def test_no_cards_skips_ocr(self):
         self.frame[..., :3] = (150, 120, 100)
