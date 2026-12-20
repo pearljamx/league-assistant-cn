@@ -4,6 +4,18 @@
 
 ## v0.6.1 结算回房与实时单局详情
 
+[公开预发布](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.1) · [版本提交 1179cac](https://github.com/pearljamx/league-assistant-cn/commit/1179cacb14f89f76829dff85dfa452eed42ac182) · [Windows CI 50608897265](https://github.com/pearljamx/league-assistant-cn/actions/runs/50608897265)
+
+2026-12-20 已从公开地址下载以下三个文件，与本机构建及 GitHub 服务端的大小和摘要逐一核对。标签源码压缩包内 200 个文件与版本提交一致，仅两个 PowerShell 脚本按仓库声明转换换行符。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| PearljamHex-0.6.1-x64-Portable.exe | 189719470 | `a0fa2fd6557958330e26ee7cc915ba5095ac8588e0d4641ee179184508d1cee1` |
+| PearljamHex-0.6.1-x64-Setup.exe | 208177926 | `113278ec12f81369094b1868a044c537bddafc1b605f0b40472d79c34306c6f0` |
+| SHA256SUMS | 199 | `a085fc1f32a83c980f07bbd1953fca8927fe70adf25b06e36cc191d7388519a6` |
+
+- Windows CI 的全套构建和界面测试通过。独立配置下运行 0.6.0 安装包解出的程序，检查更新、下载并校验 v0.6.1，显示「重启并安装」。0.6.1 副本检查显示「已是最新版本」。两次均未执行安装。
+
 - `npm run typecheck`、`npm test`（26 个文件，224 项）和 `npm run ocr:test`（22 项）通过。模拟九名候选人、四票的赞誉页，覆盖迟到选票、已有手动选择、断线切号、回房未就绪、迟到轮询、重复事件和回房后按条件匹配。收到 Lobby 事件后不再补发。
 - 通过 `npm run ocr:build` 与 `npm run build:win` 构建。六组 Electron 隔离检查共 66 项通过，分别为 live 15、history 14、companions 18、appearance 6、renderer 9、overlay 4。1380 × 900 浅色和 1040 × 700 深色检查了单局弹窗、十人数据、错误重试、焦点、滚动恢复和切区。
 - 国服大厅只读验证了新版选票字段和空选票状态。本人最近一页 20 场，选取其中一场，用内存缓存和清空该临时缓存后直读分别验证，均返回相同编号、两队 10 人、完整胜负与 K/D/A。未保存身份和原始响应。

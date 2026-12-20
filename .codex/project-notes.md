@@ -202,3 +202,4 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - `src/main/post-game.ts` 由 Client 的阶段和选票事件驱动，跨等待数据、赞誉和结算阶段保留进度。无需迁移 autoPlayAgain 或 autoSkipHonor。自动匹配仍在大厅单独检查。
 - 实时卡片入口位于 `views/LiveGameView.vue`。点玩家打开战绩标签，点战绩行按原始比赛编号调用 `getMatch`。弹窗复用 MatchCard 和焦点指令。同局详情核对双方身份，切号、切区、阶段变化或玩家离场后清除。
 - 先运行 `npm test`、`npm run build`，再跑 test:live、test:history、test:renderer、test:appearance、test:companions 和 test:overlay。详见 [验收记录](../docs/verification.md)。
+- 已发布 [v0.6.1](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.1)，GitHub 预发布 ID 489885304，标签 1179cac，Windows CI 50608897265 通过。三个公开附件和标签源代码全部比对通过。隔离运行 0.6.0 安装版副本已通过下载校验，未执行覆盖安装。
