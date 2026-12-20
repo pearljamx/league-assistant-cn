@@ -209,3 +209,4 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - 桌面窗显隐看 src/main/companions.ts，实际位置和悬浮层看 src/main/index.ts。GameStart、InProgress、Reconnect 共用一次关闭状态，手动位置优先，未手动摆放时按游戏窗口物理坐标转 DIP 并尝试靠边。
 - 强化目录在 src/shared/companion-augments.ts。aramgg 按英雄榜单补全可用目录，T0 是合法值，缺榜单记录显示未分级。AramHex 保留 S～D。局中三选一共用 src/renderer/src/recognition-view.ts，按左中右显示同一来源的数据。
 - 识别服务优先读本地目录，网络补词不阻塞定位。设置 → 多窗口管理游戏内悬浮窗和投降面板，设置 → 海克斯识别管理自动检测及显示器。投票只在前台游戏画面中读取，不保存画面，无法确定的逐人投票用未观察到表示。
+- 已发布 [v0.6.2](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.2)，发布 ID 490020700，标签 87d3002，Windows CI 50627446083 通过。三个公开附件、210 个源码文件、700 个安装文件和 68 份许可文件比对通过。隔离 0.6.1 副本已下载校验至更新就绪，0.6.2 副本确认已是最新。未覆盖安装。详见 [验收记录](../docs/verification.md)。

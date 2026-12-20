@@ -4,6 +4,20 @@
 
 ## v0.6.2 局内推荐、三选一提示与投降面板
 
+[公开预发布](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.2) · [版本提交 87d3002](https://github.com/pearljamx/league-assistant-cn/commit/87d30023cf6bf9681cd8947c3a3bac40c9ff3fe4) · [Windows CI 50627446083](https://github.com/pearljamx/league-assistant-cn/actions/runs/50627446083)
+
+2026-12-20 已下载公开的安装版、便携版和校验清单。文件大小和 SHA-256 与本机构建及 GitHub 服务端一致。标签源码包中 210 个文件与版本提交一致，仅两个 PowerShell 脚本按仓库声明转换换行符。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| PearljamHex-0.6.2-x64-Portable.exe | 189909284 | `59c87b4061eae5571e1170872eeed1bfb91fec78c6bc221a71c1e3c1ee3902b3` |
+| PearljamHex-0.6.2-x64-Setup.exe | 208262680 | `3894d087149ab4234ee92fd78f21e59439fe618d30b374688f8443577e9d4f6e` |
+| SHA256SUMS | 199 | `067fbaa3de4243a762a450ddd2468b4774ba3143d1c3d39f1136401cbee38dd0` |
+
+- Windows CI 的构建和界面测试均通过。六组隔离界面测试共 69 项，分别为 live 15、history 14、companions 19、appearance 6、renderer 9、overlay 6。
+- 独立运行安装包解出的 0.6.1 副本，确认能发现 0.6.2，完整下载 208262680 字节并通过校验，显示「重启并安装」。另用 0.6.2 副本确认「已是最新版本」。未点击安装。
+- 将 `ASSISTANT_SMOKE_EXE` 指向解出的 0.6.2 再运行 `npm run test:desktop`，在国服大厅只读验证英雄和装备目录、推荐、符文预览与强化排行。包内 68 份许可文件逐个核对通过。两个 EXE 未做代码签名。
+
 - 本地通过 `npm run typecheck`、`npm test`（28 个文件，236 项）、`npm run ocr:test`（29 项）、`npm run ocr:build` 和 `npm run build:win`。
 - 构建后依次通过 test:overlay、test:companions、test:renderer、test:appearance、test:history、test:live、test:desktop、test:portable。前六组使用隔离模拟环境，后两组只读检查连接。未测试真实客户端写操作。
 - 额外使用本机缓存的佐伊数据检查 320×420、360×600、620×700 三种尺寸。aramgg 与可用目录合并后共 239 项，能搜索并滚动。合成数据另测 T0～T5、未分级、切换来源、进局与重连。条数和分级以实际数据为准。
