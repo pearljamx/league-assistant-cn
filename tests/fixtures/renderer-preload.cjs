@@ -191,6 +191,7 @@ const fixturePlayers = () => [
 const liveFull = process.env.FIXTURE_LIVE_FULL === "1";
 const liveCalls = [];
 let lookupDelay = 0;
+let nextDetail = {};
 const fullIds = Array.from({ length: 10 }, (_, index) =>
   index === 0 ? "fixture-player" : "fixture-full-" + index,
 );
@@ -214,7 +215,9 @@ const fullHistory = (puuid) => {
   // 玩家 1、2 共用前几场对局，用来显示预组队边框。
   const shared = index === 1 || index === 2;
   return Array.from({ length: 20 }, (_, game) => ({
-    id: shared && game < 3 ? "shared-" + game : `${puuid}-${game}`,
+    id: String(
+      shared && game < 3 ? 700000 + game : 600000 + index * 100 + game,
+    ),
     queueId: game % 4 === 3 ? 450 : 3270,
     mode: game % 4 === 3 ? "ARAM" : "KIWI",
     date: "2026-10-29T00:00:00Z",
@@ -249,6 +252,40 @@ const fixtureMatch = () => ({
   private: false,
   remake: false,
 });
+// 单局详情通过与正式接口一致的数字编号读取，允许模拟慢响应、错场与权限失败。
+function fullDetail(id) {
+  const game = Number(id) % 100;
+  const encounter = Number(id) >= 800000;
+  const index = encounter ? 4 : Number(id) >= 700000 ? 1 : Math.floor((Number(id) - 600000) / 100);
+  const match = fullHistory(fullIds[index])[game];
+  const self = match.players[0];
+  const players = Array.from({length: 10}, (_, i) => ({
+    ...self,
+    name: `历史玩家${i}#${2000 + i}`,
+    puuid: "historical-" + i,
+    championId: [22,99,202][i%3],
+    kills: 6 + i,
+    deaths: 4 + i,
+    assists: 12 - i,
+    damage: 25100 - i*800,
+    gold: 11200 + i*500,
+    cs: 85 - i,
+    level: 18,
+    damageTaken: 12345,
+    augments: i % 2 ? [1,2,3] : [],
+    teamId: i < 5 ? 100 : 200,
+    win: i < 5 ? self.win : !self.win,
+  }));
+  Object.assign(players[0], self, {name: fullLivePlayers()[index].riotId});
+  if (Number(id) >= 700000 && !encounter)
+    Object.assign(players[1], {puuid:fullIds[2], name:fullLivePlayers()[2].riotId});
+  if (encounter) {
+    Object.assign(players[0], {kills:7, deaths:1, assists:17, championId:22, win:false});
+    Object.assign(players[5], {puuid:fullIds[0], name:"测试账号#TEST", championId:202,win:true});
+    match.date = "2026-10-27T00:00:00Z";
+  }
+  return {...match,id,players};
+}
 const source = (band) => ({
   id: "fixture",
   name: "本地测试数据",
@@ -413,7 +450,22 @@ const api = {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     return ok(result);
   },
-  getMatch: () => ok(fixtureMatch()),
+  getMatch: async (id) => {
+    if (!liveFull) return ok(fixtureMatch());
+    liveCalls.push("match:" + id);
+    const { delay, failure } = nextDetail;
+    nextDetail = {};
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (failure === "unavailable")
+      return { ok: false, code: "NO_DATA", error: "单局详情尚未生成。" };
+    const detail = fullDetail(id);
+    if (failure === "mismatch") detail.id = "900000";
+    if (failure === "private") detail.private = true;
+    if (failure === "no-owner")
+      detail.players = detail.players.filter((p) => p.puuid !== fullIds[0]);
+    if (failure === "no-player") detail.players.shift();
+    return ok(detail);
+  },
   findSummoner: async (name) => {
     const index = liveFull
       ? fullLivePlayers().findIndex((p) => p.riotId === name)
@@ -510,7 +562,7 @@ const api = {
   getEncounters: (puuid) => {
     if (liveFull && puuid === fullIds[4]) {
       const game = {
-        matchId: "shared-1",
+        matchId: "800001",
         date: "2026-10-27T00:00:00Z",
         queueId: 2400,
         mode: "KIWI",
@@ -531,7 +583,7 @@ const api = {
           {
             ...game,
             sameTeam: true,
-            matchId: "old",
+            matchId: "800002",
             date: "2026-10-21T00:00:00Z",
           },
         ],
@@ -691,6 +743,9 @@ if (companionMode)
 contextBridge.exposeInMainWorld("assistant", api);
 contextBridge.exposeInMainWorld("rendererFixture", {
   liveCalls: () => liveCalls,
+  nextDetail: (options) => {
+    nextDetail = options;
+  },
   delayLookup: (milliseconds) => {
     lookupDelay = milliseconds;
   },

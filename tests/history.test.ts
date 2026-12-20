@@ -50,6 +50,34 @@ const client = (request: any) =>
     request,
   }) as unknown as Client;
 describe("战绩与分页", () => {
+  it("缓存对应另一场时按点击的编号重读，错误编号的响应不得展示或写入缓存", async () => {
+    const cached = storage();
+    const other = normalizeMatch({ ...raw, gameId: 2 })!;
+    vi.mocked(cached.cache).mockResolvedValue({
+      at: Date.now(),
+      data: { ...other, players: Array(10).fill(other.players[0]) },
+    });
+    const request = vi.fn(async () => ({ ...raw, gameId: 3 }));
+    await expect(
+      new HistoryProvider(client(request), cached).match("1"),
+    ).rejects.toMatchObject({ code: "MATCH_MISMATCH" });
+    expect(request).toHaveBeenCalledWith("/lol-match-history/v1/games/1");
+    expect(cached.put).not.toHaveBeenCalled();
+  });
+  it("不返回他人的非公开详情，即使本机有该场完整缓存", async () => {
+    const cached = storage();
+    const match = normalizeMatch({ ...raw, private: true })!;
+    const source = client(vi.fn(async () => ({ ...raw, private: true })));
+    source.state.summoner!.puuid = "somebody-else";
+    vi.mocked(cached.cache).mockResolvedValue({
+      at: Date.now(),
+      data: { ...match, players: Array(10).fill(match.players[0]) },
+    });
+    await expect(
+      new HistoryProvider(source, cached).match("1"),
+    ).rejects.toMatchObject({ code: "PRIVATE_MATCH" });
+    expect(cached.put).not.toHaveBeenCalled();
+  });
   it("单局详情期间切换账号，不得回退到旧账号的部分缓存", async () => {
     const cached = storage();
     vi.mocked(cached.cache).mockResolvedValue({

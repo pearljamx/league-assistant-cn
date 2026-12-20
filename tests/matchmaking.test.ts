@@ -97,6 +97,7 @@ function makeClient(patch: Partial<Settings>) {
   const calls: string[] = [];
   client.request = vi.fn(async (path: string, method = "GET") => {
     calls.push(`${method} ${path}`);
+    if (path === "/lol-gameflow/v1/gameflow-phase") return client.state.phase;
     if (path === "/lol-lobby/v2/lobby") return lobby();
     return undefined;
   }) as typeof client.request;

@@ -280,12 +280,24 @@ export class HistoryProvider {
     const key = `match-v2:${platform}:${owner}:${id}`;
     const cached = await this.storage.cache<Match>(key);
     this.assertSession(owner, platform);
-    if (cached?.data.players.length === 10) return cached.data;
+    if (
+      cached?.data.id === id &&
+      cached.data.players.length === 10 &&
+      (!cached.data.private ||
+        cached.data.players.some((player) => player.puuid === owner))
+    )
+      return cached.data;
     const match = normalizeMatch(
       await this.client.request(`/lol-match-history/v1/games/${id}`),
     );
     this.assertSession(owner, platform);
-    if (!match) throw new AppError("单局详情尚未生成。", "NO_DATA");
+    if (!match || !match.players.length)
+      throw new AppError("单局详情尚未生成。", "NO_DATA");
+    if (match.id !== id)
+      throw new AppError(
+        "返回的对局编号与所选战绩不一致，请重新读取。",
+        "MATCH_MISMATCH",
+      );
     if (
       match.private &&
       !match.players.some((player) => player.puuid === owner)

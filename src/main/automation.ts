@@ -1,7 +1,7 @@
 import type { Phase } from "../shared/types";
 
 /**
- * 进入指定阶段后延时执行一次的写操作（自动接受、自动匹配、自动回房）。
+ * 进入指定阶段后延时执行一次的写操作（自动接受、自动匹配）。
  * 同一 key 只尝试一次；关闭开关、断线或离开阶段立即取消尚未执行的计时。
  */
 export class PhaseAction {

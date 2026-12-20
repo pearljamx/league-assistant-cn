@@ -110,6 +110,76 @@ try {
   );
   await page.screenshot({ path: "artifacts/screenshots/live-full-1380.png" });
 
+  const dialog = page.getByRole("dialog", { name: "单局详情" });
+  const close = dialog.getByRole("button", { name: "关闭单局详情" });
+  const mockDetail = (opts) =>
+    page.evaluate((args) => window.rendererFixture.nextDetail(args), opts);
+  const origin = list.locator("button.live-match").nth(5);
+  const rowTop = () => list.evaluate((node) => node.scrollTop);
+  const previousTop = await rowTop();
+  await origin.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("#600005");
+  await expect(dialog.locator(".mc-table")).toHaveCount(2);
+  await expect(dialog.locator(".hw-detail-player")).toHaveCount(10);
+  await expect(dialog.locator(".hw-detail-player.me")).toContainText(
+    "5 / 1 / 15",
+  );
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.screenshot({ path: "artifacts/screenshots/live-detail-1380.png" });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(origin).toBeFocused();
+  expect(await rowTop()).toBe(previousTop);
+  expect((await calls()).filter((value) => value.startsWith("match:"))).toEqual(
+    ["match:600005"],
+  );
+  report.checks.push(
+    "滚动后点选第 6 场，打开对应十人数据，Esc 恢复列表焦点与滚动位置",
+  );
+
+  const peerRow = cards.nth(3).locator("button.live-match").first();
+  await mockDetail({ failure: "unavailable" });
+  await peerRow.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("单局详情尚未生成");
+  await dialog.getByRole("button", { name: "重新读取" }).click();
+  await expect(dialog.locator(".hw-detail-player.me")).toContainText(
+    "合成玩家名字较长3#1003",
+  );
+  await page.locator(".modal-backdrop").click({ position: { x: 12, y: 120 } });
+  await expect(dialog).toHaveCount(0);
+  for (const failure of ["mismatch", "private", "no-player"]) {
+    await mockDetail({ failure });
+    await peerRow.click();
+    await expect(dialog.getByRole("alert")).toContainText("无法核对");
+    await expect(dialog.locator(".hw-detail-player")).toHaveCount(0);
+    await close.click();
+  }
+  report.checks.push(
+    "键盘查看与失败重试有效，错误编号、隐私场次和缺少目标玩家时不展示无关详情",
+  );
+
+  await mockDetail({ delay: 750 });
+  await peerRow.click();
+  await expect(dialog.getByRole("status")).toBeVisible();
+  await close.click();
+  await cards.nth(8).locator("button.live-match").nth(2).click();
+  await expect(dialog.locator(".hw-detail-player.me")).toContainText(
+    "合成玩家名字较长8#1008",
+  );
+  await page.waitForTimeout(800);
+  await expect(dialog).toContainText("#600802");
+  await expect(dialog.locator(".hw-detail-player.me")).toContainText(
+    "合成玩家名字较长8#1008",
+  );
+  await close.click();
+  report.checks.push(
+    "先关闭慢请求再点另一位玩家，迟到的结果不会覆盖新选中的场次",
+  );
+
   await page.setViewportSize({ width: 1040, height: 700 });
   const narrow = await rowsOf(teams.nth(0));
   expect(narrow).toEqual([3, 2]);
@@ -131,6 +201,41 @@ try {
   if (clipped) throw new Error(clipped + " 张卡片内容横向溢出");
   report.checks.push("1040×700：卡片自动换行，内容不横向溢出");
   await page.screenshot({ path: "artifacts/screenshots/live-full-1040.png" });
+  const sharedRow = cards.nth(4).locator(".shared-match").first();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await mockDetail({ failure: "no-owner" });
+  await sharedRow.click();
+  await expect(dialog.getByRole("alert")).toContainText("无法核对");
+  await close.click();
+  await sharedRow.click();
+  await expect(dialog).toContainText("与你同局");
+  await expect(dialog).toContainText("#800001");
+  await expect(dialog.locator(".hw-detail-player.me")).toContainText(
+    "7 / 1 / 17",
+  );
+  await expect(dialog.locator(".hw-detail-player")).toHaveCount(10);
+  expect(
+    await dialog
+      .locator(".mc-table,.match-body,.mc-row")
+      .evaluateAll((nodes) =>
+        nodes.every((node) => node.scrollWidth <= node.clientWidth + 1),
+      ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "artifacts/screenshots/live-detail-dark-1040.png",
+  });
+  const lastPlayer = dialog.locator(".hw-detail-player").last();
+  await lastPlayer.scrollIntoViewIfNeeded();
+  await expect(lastPlayer).toBeInViewport();
+  await expect(close).toBeInViewport();
+  await close.click();
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(
+    (await calls()).filter((x) => x === "history:fixture-full-4"),
+  ).toHaveLength(1);
+  report.checks.push(
+    "同局详情要求双方均在场，深色窄窗可滚到最后一人，未重查受限玩家",
+  );
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "玩家标记", exact: true }).click();
   await page.getByRole("button", { name: "清除", exact: true }).click();
@@ -146,11 +251,15 @@ try {
         (await calls()).filter((value) => value.startsWith("lookup:")).length,
     )
     .toBe(4);
+  await mockDetail({ delay: 450 });
+  await cards.first().locator("button.live-match").first().click();
+  await expect(dialog.getByRole("status")).toBeVisible();
   await page.evaluate(() =>
     window.rendererFixture.state({ phase: "Lobby", platform: "NJ100" }),
   );
   await expect(cards).toHaveCount(0);
   await page.waitForTimeout(550);
+  await expect(dialog).toHaveCount(0);
   await expect(cards).toHaveCount(0);
   expect(
     (await calls()).filter((value) => value === "history:fixture-full-3"),
@@ -167,6 +276,18 @@ try {
   const last = await cards.last().boundingBox();
   expect(bench.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
   report.checks.push("窄窗每队 3+2 排列，选人时备选席完整位于玩家卡片下方");
+  await cards.nth(2).locator("button.live-match").first().click();
+  await expect(dialog.locator(".hw-detail-player.me")).toContainText(
+    "合成玩家名字较长2#1002",
+  );
+  await dialog.locator(".hw-detail-player.me").click();
+  await expect(dialog).toHaveCount(0);
+  const activeTab = page.locator(".player-tab.active");
+  await expect(activeTab.locator(".hw-profile h2")).toHaveText(
+    "合成玩家名字较长2",
+  );
+  await expect(activeTab.locator(".hw-match").first()).toBeVisible();
+  report.checks.push("选人阶段可打开战绩，再点单局玩家进入该玩家的历史战绩");
 } catch (error) {
   report.errors.push(error.message);
   process.exitCode = 1;

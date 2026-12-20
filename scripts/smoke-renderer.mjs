@@ -149,6 +149,34 @@ try {
   ]);
   report.checks.push("符文预览参数可跨桥接复制到模拟接口");
   await page.getByRole("button", { name: "自动化", exact: true }).click();
+  const playAgain = page.getByRole("switch", {
+    name: "结算后自动回到房间",
+    exact: true,
+  });
+  const skipHonor = page.getByRole("switch", {
+    name: "自动跳过赞誉",
+    exact: true,
+  });
+  const match = page.getByRole("switch", { name: "自动匹配", exact: true });
+  await expect(playAgain).toHaveAttribute("aria-checked", "false");
+  await expect(skipHonor).toBeEnabled();
+  await expect(skipHonor).toHaveAttribute("aria-checked", "false");
+  await playAgain.click();
+  await expect(skipHonor).toHaveAttribute("aria-checked", "true");
+  await expect(skipHonor).toBeDisabled();
+  await expect(match).toHaveAttribute("aria-checked", "false");
+  await playAgain.click();
+  await expect(skipHonor).toHaveAttribute("aria-checked", "false");
+  await skipHonor.click();
+  await playAgain.click();
+  await expect(skipHonor).toBeDisabled();
+  await playAgain.click();
+  await expect(skipHonor).toBeEnabled();
+  await expect(skipHonor).toHaveAttribute("aria-checked", "true");
+  await skipHonor.click();
+  report.checks.push(
+    "自动回房包含跳过赞誉，关闭后保留独立设置，不改变自动匹配",
+  );
   for (const name of [
     "自动选择英雄",
     "自动禁用英雄",

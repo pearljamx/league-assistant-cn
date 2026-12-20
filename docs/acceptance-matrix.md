@@ -1,17 +1,19 @@
 # 需求验收对照
 
-2026-12-19 更新。各项记录区分隔离验证、真实只读查询与实战验收。
+2026-12-20 更新。各项记录区分隔离验证、真实只读查询与实战验收。
 
 | 需求 | 当前证据 | 状态与剩余条件 |
 |---|---|---|
 | 独立 Windows 桌面、Electron/Vue/TypeScript/npm | package.json、electron.vite.config.ts；开发窗口启动、类型检查、桌面及安装包检查 | 已实现并验证本机 Windows 11 x64；未声称已在 Windows 10 实测 |
 | 国服、空 lockfile、中文路径、凭证只驻留内存 | discovery.ts；启动元数据解析测试；真实 TENCENT/HN1 只读连接 | 本机连接通过；重启和账号切换由状态测试覆盖，完整实机切换仍待验收 |
 | 默认关闭的自动接受，延迟 1 秒、去重、取消 | automation.test.ts、client-automation.test.ts；写入前重新核对阶段/账号/连接/开关 | 自动化边界通过；不主动排队，实际接受等待用户场景 |
+| 对局结束自动跳过赞誉并回房 | `tests/post-game.test.ts`、`tests/client-selection.test.ts`、`test:renderer`、`test:companions`、`test:appearance` | 空票、延迟就绪、重复事件、切号、取消、回房后按条件匹配通过隔离验证。真实国服结算待实战 |
 | 本人及同区搜索、分页、单局详情 | verify:live：本人及一个公开玩家搜索身份匹配；两页各 20 场无重复；本人/该玩家详情均 10 人 | 已通过真实国服只读验证；私有对局过滤、503/缓存和账号/大区切换由 history.test.ts 验证 |
 | 选人识别本人、队友、备选席；换人同步；隐藏身份不推断 | parseSelection；discovery.test.ts、client-selection.test.ts；界面区分英雄统计和玩家近期同模式胜率 | 已实现，迟到查询不得覆盖实时事件；真实换人/备选席仍待用户场景 |
 | 客户端双弹窗、匹配提示、直接换用英雄 | CompanionController阶段/窗口测试；8项隔离界面；真实桌面双窗显示、浏览同步、收起/重开 | 已实现；换用仅备选席或本人可操作的pick，不自动锁定；真实换人仍待验收 |
 | 首页、应用图标与多窗口主题 | `test:appearance`、`test:companions`、`test:preview` | 默认跟随系统。浅色、深色、侧栏、键盘、原生标题栏避让与双窗同步已验证 |
 | 实时对局、当前与历史玩家资料联查 | `test:history`、`test:live`、`tests/live-game.test.ts` | 合成十人、窄窗、选人、切区已验证。实际十人实时数据待实战检查 |
+| 实时卡片点击近期或同局记录查看单局 | `test:live`、`tests/history.test.ts` | 合成对局已验证指定场次、同局双方核对、重试、迟到响应、关闭与滚动位置。国服只读验证同一场缓存及直读各 10 人 |
 | 公开身份缺 PUUID、对方历史不可读取 | `tests/history.test.ts`、`tests/players.test.ts`、`test:live` | 仅完整 Riot ID 精确核对成功才自动查。权限拒绝和身份隐藏有独立状态。本人已知同局单列，不提供未经授权的历史 |
 | 装备、技能加点，模式/位置/版本/水平口径 | 腾讯 101 的峡谷和海克斯接口实测；statistics.test.ts 单位解析；SourceBadge 显示来源口径 | 峡谷/海克斯出装及加点通过；普通大乱斗缺少对应推荐时明确缺失，未用峡谷数据补充 |
 | 常规符文预览、仅创建/更新助手专用页、满槽保护 | 桌面九项符文预览；storage-runes.test.ts；应用时校验预览的九个 ID | 实现和保护测试通过；实际写入、客户端满槽场景仍待用户操作验收 |

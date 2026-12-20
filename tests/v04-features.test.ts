@@ -245,6 +245,8 @@ function makeClient(patch: Partial<Settings>) {
   const calls: { path: string; method: string; body?: unknown }[] = [];
   client.request = vi.fn(async (path: string, method = "GET", body) => {
     calls.push({ path, method, body });
+    if (path === "/lol-honor-v2/v1/ballot")
+      return { gameId: 1234, eligiblePlayers: [] };
     if (path === "/lol-chat/v1/conversations")
       return [
         { id: "x@lol", type: "chat" },
@@ -268,10 +270,11 @@ describe("跳过点赞与选人聊天", () => {
     on.client.updateAutomation();
     await vi.advanceTimersByTimeAsync(3000);
     expect(on.calls).toEqual([
+      { path: "/lol-honor-v2/v1/ballot", method: "GET" },
       {
         path: "/lol-honor-v2/v1/honor-player",
         method: "POST",
-        body: { honorCategory: "OPT_OUT", summonerId: 0 },
+        body: { gameId: 1234, honorCategory: "OPT_OUT", summonerId: 0 },
       },
     ]);
     on.client.stop();

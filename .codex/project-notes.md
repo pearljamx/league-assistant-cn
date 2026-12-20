@@ -196,3 +196,9 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - 首页及战绩改版 b827d70，Windows CI 50499509190 通过。用户确认 v0.6.0，版本提交和标签为 1b9ef79，Windows CI 50502038516 通过。GitHub 预发布 ID 489181634。三个附件的服务端与公开下载摘要均已核对，详见 [验收记录](../docs/verification.md)。
 - `npm run ocr:build` 后用 `npm run build:win` 生成 dist 下的发布文件。只上传对应版本的 Setup、Portable 和同目录的 SHA256SUMS。先核对草稿 ID、标签和目标 SHA，三份附件全部上传且验证通过后再公开。旧版附件和标签保留。
 - 旧安装在运行时可解出对应版本 Setup 的 `$PLUGINSDIR\app-64.7z`，在隔离目录内启动各版本的 PearljamHex.exe，使用 `scripts/smoke-profile.mjs` 和独立的 `--user-data-dir`。测试迁移时只复用同一份合成配置。核对真实窗口与安装版更新状态，停在「重启并安装」之前。不要复用用户的日常配置。
+
+## 2026-12-20 v0.6.1 结算与单局详情
+
+- `src/main/post-game.ts` 由 Client 的阶段和选票事件驱动，跨等待数据、赞誉和结算阶段保留进度。无需迁移 autoPlayAgain 或 autoSkipHonor。自动匹配仍在大厅单独检查。
+- 实时卡片入口位于 `views/LiveGameView.vue`。点玩家打开战绩标签，点战绩行按原始比赛编号调用 `getMatch`。弹窗复用 MatchCard 和焦点指令。同局详情核对双方身份，切号、切区、阶段变化或玩家离场后清除。
+- 先运行 `npm test`、`npm run build`，再跑 test:live、test:history、test:renderer、test:appearance、test:companions 和 test:overlay。详见 [验收记录](../docs/verification.md)。

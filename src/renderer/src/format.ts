@@ -60,6 +60,7 @@ export const phaseNames: Record<string, string> = {
   EndOfGame: "对局结束",
   Reconnect: "等待重连",
   WaitingForStats: "等待结算",
+  PreEndOfGame: "对局赞誉",
 };
 export const modes = [
   { id: "rift", name: "召唤师峡谷" },

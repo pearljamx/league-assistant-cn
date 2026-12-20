@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from "@lucide/vue";
 import ChampionIcon from "../ChampionIcon.vue";
 import { augmentNames, catalog, champions, state } from "../../store";
 import { date, duration, matchMode } from "../../format";
+import { publicPuuid } from "../../../../shared/public-identity";
 import type { Match, MatchPlayer } from "../../../../shared/types";
 
 // 参考 LeagueAkari 的战绩卡片：折叠时显示本人数据与双方 10 人，展开后按队伍分表显示每个人的完整数据。
@@ -12,6 +13,8 @@ const props = defineProps<{
   /** 当前标签查看的玩家。 */
   puuid: string;
   expanded: boolean;
+  /** 实时对局弹窗自带标题，仅显示下方的两队数据。 */
+  detailOnly?: boolean;
   detail: Match | null;
   loading: boolean;
   error: string;
@@ -108,8 +111,10 @@ const isMe = (player: MatchPlayer) =>
 </script>
 
 <template>
-  <article :class="['hw-match', result.tone, { expanded }]">
-    <div class="mc-overview">
+  <article
+    :class="['hw-match', result.tone, { expanded, 'detail-only': detailOnly }]"
+  >
+    <div v-if="!detailOnly" class="mc-overview">
       <div class="mc-result">
         <strong>{{ result.text }}</strong
         ><span :title="matchMode(match)">{{ matchMode(match) }}</span
@@ -245,7 +250,7 @@ const isMe = (player: MatchPlayer) =>
               'hw-detail-player',
               { me: player.puuid === puuid },
             ]"
-            :disabled="detail.private || !player.puuid"
+            :disabled="detail.private || !publicPuuid(player.puuid)"
             :aria-label="'查看详情玩家 ' + player.name"
             @click="emit('view', player)"
           >
@@ -572,6 +577,28 @@ const isMe = (player: MatchPlayer) =>
   border-top: 1px solid var(--line);
   padding: 10px 12px 12px;
   background: var(--well);
+}
+.hw-match.detail-only {
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  background: none;
+  border-radius: 0;
+}
+.detail-only .mc-detail {
+  background: none;
+  padding: 0;
+  border: none;
+}
+.detail-only .mc-table {
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.detail-only .mc-table:last-child {
+  margin-bottom: 0;
+}
+.detail-only .mc-row {
+  outline-offset: -2px;
 }
 .mc-note {
   font-size: 11px;

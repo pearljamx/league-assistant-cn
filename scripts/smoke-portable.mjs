@@ -60,6 +60,16 @@ try {
   assert.equal(firstPage, "首页", "隔离配置未启动到新版首页");
   await page.getByRole("button", { name: "首页", exact: true }).click();
   await page.locator(".home-view").waitFor();
+  assert.equal(
+    await page
+      .getByRole("switch", { name: "结算后自动回房", exact: true })
+      .getAttribute("aria-checked"),
+    "false",
+  );
+  assert.match(
+    await page.locator(".home-view").textContent(),
+    /跳过赞誉，直接返回原房间/,
+  );
   const iconReady = await page
     .locator(".side-brand img")
     .evaluate((node) => node.complete && node.naturalWidth > 0);

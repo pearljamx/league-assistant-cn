@@ -4,6 +4,7 @@ import { discover, type Credentials } from "./discovery";
 import { jsonRequest } from "./http";
 import { AppError, safeError } from "./errors";
 import { AutoAccept, PhaseAction } from "./automation";
+import { CURRENT_SEQUENCE, HONOR_BALLOT, PostGame } from "./post-game";
 import {
   autoMatchBlocker,
   lobbyInfo,
@@ -143,16 +144,13 @@ export class Client extends EventEmitter {
   private autoHoverAt = new Map<number, number>();
   /** 自动匹配：每次从其他阶段进入大厅算一轮，只尝试一次；取消匹配或拒绝确认回到大厅不自动再排。 */
   private autoMatch: PhaseAction;
-  private playAgain: PhaseAction;
-  /** 结算点赞投票阶段（PreEndOfGame）自动提交“跳过”，不给任何人点赞。 */
-  private skipHonor: PhaseAction;
-  private honorEpoch = 0;
+  private postGame: PostGame;
+  private phaseRevision = 0;
   private lobbyEpoch = 0;
   private lobbyEligible = false;
   private autoMatchWasOn = false;
   /** 计时结束时房间条件已不满足则加一，使条件再次满足时重新倒计时。 */
   private autoMatchRetry = 0;
-  private endEpoch = 0;
   /** 狂暴切换：仅本次选人有效，离开选人、断线或换号即停止。 */
   private berserkTimer: ReturnType<typeof setInterval> | null = null;
   private berserkOrder: number[] = [];
@@ -209,38 +207,26 @@ export class Client extends EventEmitter {
         this.publish();
       },
     );
-    this.playAgain = new PhaseAction(
-      "EndOfGame",
-      async () => {
+    this.postGame = new PostGame(
+      () => {
+        const { status, region, platform, summoner, phase } = this.state;
+        if (
+          this.stopped ||
+          status !== "connected" ||
+          region !== "TENCENT" ||
+          !summoner?.puuid
+        )
+          return null;
         const settings = this.storage.getSettings();
-        if (
-          !settings.autoPlayAgain ||
-          this.state.phase !== "EndOfGame" ||
-          this.state.status !== "connected" ||
-          this.state.region !== "TENCENT"
-        )
-          return false;
-        await this.request("/lol-lobby/v2/play-again", "POST");
-        return true;
+        return {
+          owner: `${this.connectionRevision}:${this.credentials?.pid}:${platform}:${summoner.puuid}`,
+          phase,
+          playAgain: settings.autoPlayAgain === true,
+          skipHonor: settings.autoSkipHonor === true,
+        };
       },
+      (path, method, body) => this.request(path, method, body),
       report,
-      { done: "已回到房间", failed: "回到房间未完成，请在客户端操作。" },
-    );
-    this.skipHonor = new PhaseAction(
-      "PreEndOfGame",
-      async () => {
-        if (
-          !this.storage.getSettings().autoSkipHonor ||
-          this.state.phase !== "PreEndOfGame" ||
-          this.state.status !== "connected" ||
-          this.state.region !== "TENCENT"
-        )
-          return false;
-        await this.skipHonorBallot();
-        return true;
-      },
-      report,
-      { done: "已跳过点赞", failed: "跳过点赞未完成，请在客户端操作。" },
     );
     this.accept = new AutoAccept(
       async () => {
@@ -363,8 +349,20 @@ export class Client extends EventEmitter {
           event?.uri === "/lol-gameflow/v1/gameflow-phase" &&
           typeof event.data === "string"
         ) {
+          this.phaseRevision++;
           this.setPhase(event.data);
           void this.refreshSelection();
+        }
+        if (event?.uri === HONOR_BALLOT || event?.uri === HONOR_BALLOT + "/") {
+          this.postGame.update("ballot");
+          return;
+        }
+        if (
+          event?.uri === CURRENT_SEQUENCE &&
+          event.data?.name === "missions-celebration"
+        ) {
+          this.postGame.update("celebration");
+          return;
         }
         if (event?.uri === "/lol-lobby/v2/lobby") {
           if (this.state.phase !== "Lobby") return;
@@ -439,8 +437,7 @@ export class Client extends EventEmitter {
   private cancelAutomation() {
     this.accept.cancel();
     this.autoMatch.cancel();
-    this.playAgain.cancel();
-    this.skipHonor.cancel();
+    this.postGame.cancel();
     this.stopBerserk();
   }
   private tencentLobby() {
@@ -455,8 +452,6 @@ export class Client extends EventEmitter {
       const previous = this.state.phase;
       this.selectionRevision++;
       if (phase === "ReadyCheck") this.readyEpoch++;
-      if (phase === "EndOfGame") this.endEpoch++;
-      if (phase === "PreEndOfGame") this.honorEpoch++;
       if (phase === "Lobby") {
         this.lobbyEpoch++;
         void this.refreshLobby();
@@ -530,37 +525,7 @@ export class Client extends EventEmitter {
       `${identity}:${this.lobbyEpoch}:${this.autoMatchRetry}`,
       settings.autoMatchDelayMs ?? 3000,
     );
-    this.playAgain.update(
-      settings.autoPlayAgain === true,
-      connected,
-      this.state.phase,
-      `${identity}:${this.endEpoch}`,
-      2000,
-    );
-    this.skipHonor.update(
-      settings.autoSkipHonor === true,
-      connected,
-      this.state.phase,
-      `${identity}:${this.honorEpoch}`,
-      1000,
-    );
-  }
-  /**
-   * 跳过点赞：先用点赞 v2 接口提交 OPT_OUT（参考 Akari 的“跳过”策略）；
-   * 新版客户端不接受时改用 /lol-honor/v1/honor。两者都不给任何玩家点赞。
-   */
-  private async skipHonorBallot() {
-    try {
-      await this.request("/lol-honor-v2/v1/honor-player", "POST", {
-        honorCategory: "OPT_OUT",
-        summonerId: 0,
-      });
-    } catch {
-      await this.request("/lol-honor/v1/honor", "POST", {
-        honorType: "OPT_OUT",
-        recipientPuuid: "",
-      });
-    }
+    this.postGame.update();
   }
   /** 进入大厅时立即读取房间，自动匹配不必等下一次轮询。 */
   private lobbyReads = 0;
@@ -1176,9 +1141,18 @@ export class Client extends EventEmitter {
         this.disconnect();
         this.credentials = found;
       }
+      const phaseRevision = this.phaseRevision;
+      const connection = this.connectionRevision;
       const phase = await this.request<string>(
         "/lol-gameflow/v1/gameflow-phase",
       );
+      // 在途轮询不能把已回房的状态退回赞誉或结算阶段。
+      if (
+        this.stopped ||
+        connection !== this.connectionRevision ||
+        phaseRevision !== this.phaseRevision
+      )
+        return;
       this.state.status = "connected";
       this.state.message = "已连接本机客户端";
       this.setPhase(phase);

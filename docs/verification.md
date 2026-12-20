@@ -1,6 +1,16 @@
 # 验收记录
 
-2026-12-19 更新。只记录实际结果，实战验收单独列出。
+2026-12-20 更新。只记录实际结果，实战验收单独列出。
+
+## v0.6.1 结算回房与实时单局详情
+
+- `npm run typecheck`、`npm test`（26 个文件，224 项）和 `npm run ocr:test`（22 项）通过。模拟九名候选人、四票的赞誉页，覆盖迟到选票、已有手动选择、断线切号、回房未就绪、迟到轮询、重复事件和回房后按条件匹配。收到 Lobby 事件后不再补发。
+- 通过 `npm run ocr:build` 与 `npm run build:win` 构建。六组 Electron 隔离检查共 66 项通过，分别为 live 15、history 14、companions 18、appearance 6、renderer 9、overlay 4。1380 × 900 浅色和 1040 × 700 深色检查了单局弹窗、十人数据、错误重试、焦点、滚动恢复和切区。
+- 国服大厅只读验证了新版选票字段和空选票状态。本人最近一页 20 场，选取其中一场，用内存缓存和清空该临时缓存后直读分别验证，均返回相同编号、两队 10 人、完整胜负与 K/D/A。未保存身份和原始响应。
+- 便携版 `npm run test:portable` 启动并显示 0.6.1，首页、三档外观、图标、更新器、双显示器识别通过。用 `ASSISTANT_SMOKE_EXE` 指向 win-unpacked 执行 `npm run test:desktop`，英雄与装备目录、推荐、符文预览和强化排行通过。安装包内 700 个文件逐个比对一致，68 份许可文件与清单一致，OCR 健康检查通过。解出的安装版在独立配置下显示 0.6.1。构建未配置代码签名。
+- 未向真实客户端提交选票、回房或排队操作。实战仍需观察正常游戏结束能否直接进入原房间，以及实际十人对局的卡片详情。未覆盖安装或终止正在运行的旧版助手。
+
+赞誉流程参考 [LeagueAkari 的选票与赞誉接口](https://github.com/LeagueAkari/LeagueAkari/blob/45edbb4a4bb7f7725634db80f15783713ae67fdd/src/shared/http-api-axios-helper/league-client/honor.ts) 和 [结算阶段处理](https://github.com/LeagueAkari/LeagueAkari/blob/45edbb4a4bb7f7725634db80f15783713ae67fdd/src/main/shards/auto-gameflow/lobby-flow-controller.ts)。本项目只结束空票或提交兼容的 OPT_OUT，不替用户选择玩家。
 
 ## v0.6.0 公开预发布
 

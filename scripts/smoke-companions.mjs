@@ -58,6 +58,23 @@ try {
   report.checks.push(
     "Mini 窗开始/取消匹配只在用户点击时调用，自动匹配开关可切换",
   );
+  const playAgain = picker.getByRole("switch", {
+    name: "结算后自动回到房间",
+    exact: true,
+  });
+  await expect(playAgain).toHaveAttribute("aria-checked", "false");
+  await playAgain.click();
+  await expect(playAgain).toHaveAttribute("aria-checked", "true");
+  await picker.evaluate(() =>
+    window.rendererFixture.state({ phase: "PreEndOfGame" }),
+  );
+  await expect(picker.locator(".mini-status")).toContainText(
+    "自动跳过赞誉并返回房间",
+  );
+  await picker.evaluate(() => window.rendererFixture.state({ phase: "Lobby" }));
+  await playAgain.click();
+  await expect(playAgain).toHaveAttribute("aria-checked", "false");
+  report.checks.push("Mini 回房开关同步显示跳过赞誉，结算时提示自动回房");
   await picker.getByRole("button", { name: "记录", exact: true }).click();
   await picker.getByLabel("官网查到的海斗分").fill("1580");
   await picker.getByLabel("官网查到的海斗分").press("Enter");

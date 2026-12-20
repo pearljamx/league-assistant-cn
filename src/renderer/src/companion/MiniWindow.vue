@@ -113,7 +113,13 @@ const status = computed(() => {
       };
     case "EndOfGame":
     case "PreEndOfGame":
-      return { title: "对局结束", detail: "返回大厅后继续同步" };
+    case "WaitingForStats":
+      return {
+        title: "对局结束",
+        detail: settings.value.autoPlayAgain
+          ? "自动跳过赞誉并返回房间"
+          : "返回大厅后继续同步",
+      };
     default:
       return { title: "客户端已连接", detail: state.value.phase };
   }
@@ -666,8 +672,8 @@ onUnmounted(() => {
         </button>
         <span class="op-note">{{
           settings.autoPlayAgain && settings.autoMatch
-            ? "结算后回房并继续自动匹配"
-            : "结算后约 2 秒"
+            ? "跳过赞誉，回房后按条件匹配"
+            : "跳过赞誉，直接回房"
         }}</span>
       </div>
     </section>

@@ -337,12 +337,27 @@
 }
 .live-match {
   flex: none;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  outline-offset: -2px;
   height: 38px;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 6px;
+  padding: 0 4px 0 6px;
   border-radius: 6px;
+}
+.live-match:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.live-match-arrow {
+  flex: none;
+  color: var(--muted);
+  margin-left: -4px;
+}
+.live-match:is(:hover, :focus-visible) .live-match-arrow {
+  color: var(--accent);
 }
 .live-match.win {
   background: var(--accent-soft);

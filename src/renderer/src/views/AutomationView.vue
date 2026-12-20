@@ -143,27 +143,33 @@ const toggles = [
       </div>
       <div class="setting-row">
         <div>
-          <strong>结算时自动跳过点赞</strong>
-          <p>点赞投票出现约 1 秒后直接跳过，不给任何人点赞。默认关闭。</p>
-        </div>
-        <ToggleSwitch
-          label="结算时自动跳过点赞"
-          :checked="!!settings.autoSkipHonor"
-          @change="save({ autoSkipHonor: $event })"
-        />
-      </div>
-      <div class="setting-row">
-        <div>
           <strong>结算后自动回到房间</strong>
           <p>
-            对局结算页出现后约 2
-            秒回到原房间，可与自动匹配组成连续排队。默认关闭。
+            对局结束后自动跳过赞誉，直接回房。开启自动匹配后，回房满足条件会继续排队。
           </p>
         </div>
         <ToggleSwitch
           label="结算后自动回到房间"
           :checked="!!settings.autoPlayAgain"
           @change="save({ autoPlayAgain: $event })"
+        />
+      </div>
+      <div class="setting-row">
+        <div>
+          <strong>自动跳过赞誉</strong>
+          <p>
+            {{
+              settings.autoPlayAgain
+                ? "自动回房已包含跳过赞誉。关闭自动回房后会恢复你原来的设置。"
+                : "跳过点赞，停留在结算页查看战绩。不会给任何玩家点赞。"
+            }}
+          </p>
+        </div>
+        <ToggleSwitch
+          label="自动跳过赞誉"
+          :checked="!!(settings.autoPlayAgain || settings.autoSkipHonor)"
+          :disabled="!!settings.autoPlayAgain"
+          @change="save({ autoSkipHonor: $event })"
         />
       </div>
     </section>

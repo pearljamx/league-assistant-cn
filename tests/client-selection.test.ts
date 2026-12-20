@@ -49,6 +49,55 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
+it("回房事件优先于在途的结算轮询，旧结果不能再次触发回房", async () => {
+  const client = new Client({
+    getSettings: () => ({ ...defaults, autoPlayAgain: true }),
+  } as Storage);
+  Object.assign(client.state, {
+    status: "connected",
+    phase: "InProgress",
+    region: "TENCENT",
+    platform: "HN1",
+    summoner: { puuid: "a" },
+  });
+  const old = deferred<string>(),
+    started = deferred<void>();
+  (client as any).credentials = { pid: 1, port: 50001, token: "test-only" };
+  (client as any).connectSocket();
+  client.request = vi.fn(async (path: string) => {
+    if (path.endsWith("gameflow-phase")) {
+      started.resolve();
+      return old.promise;
+    }
+    return {};
+  }) as typeof client.request;
+  const pending = (client as any).tick();
+  await started.promise;
+  (client as any).socket.emit(
+    "message",
+    Buffer.from(
+      JSON.stringify([
+        8,
+        "OnJsonApiEvent",
+        {
+          uri: "/lol-gameflow/v1/gameflow-phase",
+          eventType: "Update",
+          data: "Lobby",
+        },
+      ]),
+    ),
+  );
+  old.resolve("EndOfGame");
+  await pending;
+  expect(client.state.phase).toBe("Lobby");
+  expect((client as any).postGame.round).toBeNull();
+  expect(
+    vi
+      .mocked(client.request)
+      .mock.calls.some(([, method]) => method === "POST"),
+  ).toBe(false);
+  client.stop();
+});
 it.each(["Delete", "Update"])(
   "身份轮询途中发生 %s 事件，迟到的旧身份不得覆盖实时身份",
   async (eventType) => {

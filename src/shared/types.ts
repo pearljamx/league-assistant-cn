@@ -17,6 +17,7 @@ export type Phase =
   | "GameStart"
   | "InProgress"
   | "WaitingForStats"
+  | "PreEndOfGame"
   | "EndOfGame"
   | "Reconnect"
   | string;
@@ -422,9 +423,9 @@ export interface Settings {
   autoMatchMinMembers?: number;
   /** 自动匹配条件：有未回应的邀请时等待（默认开启）。 */
   autoMatchWaitInvites?: boolean;
-  /** 对局结算后自动回到房间。默认关闭。 */
+  /** 对局结束自动跳过赞誉并返回房间。默认关闭。 */
   autoPlayAgain?: boolean;
-  /** 结算点赞阶段自动跳过（不给任何人点赞）。默认关闭。 */
+  /** 独立跳过赞誉，保留结算页。默认关闭，自动回房开启时已包含跳过。 */
   autoSkipHonor?: boolean;
   /** 启动后与每 6 小时检查一次新版本。默认开启，只读取 GitHub 发布信息。 */
   autoCheckUpdate?: boolean;

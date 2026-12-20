@@ -89,7 +89,7 @@ const controls = computed(
         icon: Undo2,
         color: "green",
         name: "结算后自动回房",
-        detail: "对局结算后返回原房间",
+        detail: "跳过赞誉，直接返回原房间",
       },
       {
         key: "overlay",

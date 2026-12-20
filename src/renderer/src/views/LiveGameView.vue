@@ -9,6 +9,7 @@ import {
   watch,
 } from "vue";
 import {
+  ChevronRight,
   ClipboardCopy,
   MessageSquareText,
   Radio,
@@ -46,6 +47,7 @@ import {
   verifiedPuuid,
 } from "../../../shared/public-identity";
 import ChampionIcon from "../components/ChampionIcon.vue";
+import LiveMatchDialog from "../components/player/LiveMatchDialog.vue";
 import type {
   EncounterSummary,
   Overview,
@@ -107,6 +109,12 @@ const ranked = ref<Record<string, RankedEntry[] | null>>({});
 /** 本机标记与本人遇到记录，只按公开 PUUID 读取。 */
 const notes = ref<Record<string, PlayerNote | null>>({});
 const encounters = ref<Record<string, EncounterSummary | null>>({});
+const selectedMatch = ref<{
+  id: string;
+  puuid: string;
+  name: string;
+  shared: boolean;
+} | null>(null);
 const error = ref("");
 const busy = ref(false);
 let liveEpoch = 0,
@@ -120,6 +128,7 @@ let active = true;
 watch(encounterRevision, () => {
   encounterVersion++;
   encounters.value = {};
+  if (selectedMatch.value?.shared) selectedMatch.value = null;
 });
 
 const context = () =>
@@ -270,6 +279,32 @@ const sharedGames = (player: LivePlayer) => {
     return [];
   return encounters.value[player.puuid]?.games ?? [];
 };
+function viewMatch(player: LivePlayer, id: string, shared = false) {
+  if (!isPublic(player) || !player.puuid || !id) return;
+  selectedMatch.value = {
+    id,
+    puuid: player.puuid,
+    name: player.riotId || "公开玩家",
+    shared,
+  };
+}
+// 实时轮询不打断查看。换人、身份不再公开或已移除同局记录时关闭旧详情。
+watch(
+  () => {
+    const target = selectedMatch.value;
+    if (!target) return true;
+    const player = roster.value.find(
+      (p) => p.puuid === target.puuid && isPublic(p),
+    );
+    if (!player) return false;
+    return target.shared
+      ? sharedGames(player).some((row) => row.matchId === target.id)
+      : (recordOf(player)?.rows.some((row) => row.id === target.id) ?? false);
+  },
+  (present) => {
+    if (!present) selectedMatch.value = null;
+  },
+);
 function historyLabel(player: LivePlayer, short = false) {
   if (player.identityHidden) return short ? "身份隐藏" : "身份隐藏，不查询战绩";
   if (!player.puuid)
@@ -551,6 +586,7 @@ async function loadEncounters(puuid: string) {
   if (met?.ok && met.data?.puuid === puuid) encounters.value[puuid] = met.data;
 }
 function resetTeam() {
+  selectedMatch.value = null;
   teamEpoch++;
   resolvedIds.value.clear();
   lookups.clear();
@@ -650,7 +686,10 @@ onActivated(() => {
   void loadLive();
   void loadSelection();
 });
-onDeactivated(() => (active = false));
+onDeactivated(() => {
+  active = false;
+  selectedMatch.value = null;
+});
 onUnmounted(() => {
   clearInterval(timer);
   selectionEpoch++;
@@ -894,12 +933,16 @@ defineExpose({ refresh });
             </div>
             <div
               class="live-matches"
-              tabindex="0"
+              role="group"
               :aria-label="sharedGames(player).length ? '与你同局' : '近期战绩'"
             >
-              <div
+              <button
                 v-for="row in sharedGames(player)"
                 :key="row.matchId"
+                type="button"
+                aria-haspopup="dialog"
+                :aria-label="`查看与你同局详情 · ${nameOf(player).name} · ${date(row.date)} · ${matchMode(row)}`"
+                @click="viewMatch(player, row.matchId, true)"
                 :class="[
                   'live-match',
                   'shared-match',
@@ -907,6 +950,7 @@ defineExpose({ refresh });
                 ]"
                 :title="
                   [
+                    '查看单局详情',
                     date(row.date),
                     matchMode(row),
                     row.sameTeam ? '队友' : '对手',
@@ -943,11 +987,21 @@ defineExpose({ refresh });
                       ].join("/")
                     : "—"
                 }}</span>
-              </div>
-              <div
+                <ChevronRight
+                  class="live-match-arrow"
+                  :size="13"
+                  aria-hidden="true"
+                />
+              </button>
+              <button
                 v-for="row in recordOf(player)?.rows ?? []"
                 :key="row.id"
+                type="button"
+                aria-haspopup="dialog"
+                :aria-label="`查看单局详情 · ${nameOf(player).name} · ${row.date} · ${row.queue} · ${row.kills}/${row.deaths}/${row.assists}`"
+                :title="`查看单局详情 · ${row.queue} · ${row.date}`"
                 :class="['live-match', row.win ? 'win' : 'loss']"
+                @click="viewMatch(player, row.id)"
               >
                 <ChampionIcon
                   :champion="champions.get(row.championId)"
@@ -962,7 +1016,12 @@ defineExpose({ refresh });
                 <span class="live-match-kda"
                   >{{ row.kills }}/{{ row.deaths }}/{{ row.assists }}</span
                 >
-              </div>
+                <ChevronRight
+                  class="live-match-arrow"
+                  :size="13"
+                  aria-hidden="true"
+                />
+              </button>
               <p
                 v-if="
                   !recordOf(player)?.rows.length && !sharedGames(player).length
@@ -999,5 +1058,11 @@ defineExpose({ refresh });
         >点击查看配装 · 换用请在快速选择窗操作</span
       >
     </div>
+    <LiveMatchDialog
+      v-if="selectedMatch"
+      :key="selectedMatch.puuid + ':' + selectedMatch.id"
+      v-bind="selectedMatch"
+      @close="selectedMatch = null"
+    />
   </section>
 </template>

@@ -163,6 +163,18 @@ try {
   );
   await toggle("标题栏自动接受开关").click();
   await expect(toggle("自动接受对局")).toHaveAttribute("aria-checked", "false");
+  await toggle("结算后自动回房").click();
+  await button("自动化").click();
+  await expect(toggle("结算后自动回到房间")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(toggle("自动跳过赞誉")).toBeDisabled();
+  await expect(toggle("自动匹配")).toHaveAttribute("aria-checked", "false");
+  await toggle("结算后自动回到房间").click();
+  await button("首页").click();
+  await expect(toggle("结算后自动回房")).toHaveAttribute("aria-checked", "false");
+  report.checks.push("首页回房与自动化开关联动，跳过赞誉无需再开启，未改变自动匹配");
   await page.evaluate(() => window.rendererFixture.state({ phase: "Lobby" }));
   await expect(button("查看我的战绩")).toBeVisible();
   await page.evaluate((s) => window.rendererFixture.state(s), initial);
