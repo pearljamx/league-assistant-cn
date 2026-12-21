@@ -217,3 +217,4 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - `src/main/free-chest.ts` 主进程负责核对会话、北京时间日期、空闲阶段与去重。只接受当前主窗的有效页面版本。腾讯官网会话在 `src/main/store-session.ts` 的独立 Chromium 分区，退出登录清除分区数据，保留当日收据。不要读取网站凭证或复制游戏登录态。
 - `src/main/providers/chest-catalog.ts` 校验公开目录、商品和价格。`src/main/providers/tencent-store.ts` 对应个人限购、固定免费类型和奖励回执。商品 338943，活动 22565，小区编号参考腾讯的 [LOLZoneArea](https://lol.qq.com/client/lol_zone_area.js)。收到明确限购 0 次时只报次数已用尽。
 - 测试入口为 tests 下的 free-chest、chest-catalog、tencent-store、store-session 与 `npm run test:appearance`。开发验证仅使用匿名读取、独立空白分区和模拟回执。
+- 已发布 [v0.6.3](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.3)，发布 ID 491628752，标签 07104f7，Windows CI 50864698105 通过。三份附件、220 个源码文件、700 个安装文件与 68 份许可文件已核对。0.6.2 隔离副本下载并校验 0.6.3，0.6.3 副本识别为最新，未覆盖安装。见[验收记录](../docs/verification.md)。

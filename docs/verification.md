@@ -4,12 +4,23 @@
 
 ## v0.6.3 每日免费宝箱
 
+[公开预发布](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.3) · [版本提交 07104f7](https://github.com/pearljamx/league-assistant-cn/commit/07104f74942d07c2937ad7ed4055035c788e0b7e) · [Windows CI 50864698105](https://github.com/pearljamx/league-assistant-cn/actions/runs/50864698105)
+
 - 本机只读确认国服客户端已连接。通用商城目录与两版报价未包含这件商品。另行核对[腾讯商城](https://lol.qq.com/act/mall/index-list.html)的[公开清单](https://apps.game.qq.com/daoju/igw/main?_service=goods.hs.res&_app_id=1006&_act_id=22565&_biz_code=lol&set=2)，商品对应免费类型、0 点券及每账号每区每天限领 1 次。解压内容与腾讯版本标识一致。重复校验通过。
 - 在空白 Electron 分区只读访问官网成功，个人限购查询返回未登录。**未登录真实官网账号，未发起真实领取，未验证个人限领响应和奖励到账。** 公开目录校验成功不能代表账号有资格。
 - `npm run typecheck`、`npm test`（32 个文件、262 项，其中宝箱 26 项）、`npm run ocr:test`（29 项）、`npm run ocr:build` 与 `npm run build:win` 通过。隔离测试覆盖价格变化、无资格、未知回执、超时、重启、换号、跨天和断线。
 - 单独断网运行登录窗口、商品校验、领取与重启流程。账号、大区响应、宝箱回执均为模拟，第二次读取未重复提交。界面覆盖浅色、深色、1040 × 700 小窗口、选择大区、退出和只读核对。
 - `test:appearance`、`test:renderer`、`test:companions`、`test:overlay`、`test:history`、`test:live`、`test:desktop`、`test:portable` 均通过。桌面和便携副本使用隔离目录。安装包提取副本在空闲大厅显示默认关闭，过期界面请求被拒绝。
-- 安装包中 700 个文件与未压缩目录逐项校验一致，OCR 健康检查通过。没有覆盖已有安装。
+- 安装包中 700 个文件与未压缩目录逐项校验一致，68 份上游许可文件与索引一致，OCR 健康检查通过。没有覆盖已有安装。 提取的 app.asar 主程序与本地构建逐字节相同。安装包与 OCR 归档均不含早期的宝箱窗口识别或点击原型。
+- 另用本地回环服务和全新模拟登录状态检查 Chromium 独立分区。重启后仅原分区能使用有效的持久会话，默认分区和另一测试分区无法使用。清理后原分区也不再携带该状态。腾讯实际会话的有效期取决于官网。
+- Windows CI 全部 20 步通过。标签 `v0.6.3` 对应的公开源码压缩包内 220 个文件与 Git 对比通过，两个 PowerShell 文件按 `.gitattributes` 处理声明的换行符差异。
+- 发布 ID `491628752`。三份附件的 GitHub 摘要及从公开链接下载后的大小、SHA-256 均与本地一致。隔离的 0.6.2 副本通过“设置 → 关于”识别新版并下载校验至“重启并安装”，没有执行安装。0.6.3 隔离副本识别自身为最新。
+
+| 公开附件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| [PearljamHex-0.6.3-x64-Portable.exe](https://github.com/pearljamx/league-assistant-cn/releases/download/v0.6.3/PearljamHex-0.6.3-x64-Portable.exe) | 189923217 | `65bc5f8badec446dacb5333ed917070753936024716fee565bfff0fc01c1305d` |
+| [PearljamHex-0.6.3-x64-Setup.exe](https://github.com/pearljamx/league-assistant-cn/releases/download/v0.6.3/PearljamHex-0.6.3-x64-Setup.exe) | 208270293 | `e99049f15829b03e7bb21ae21020d821bff48accd01d10711dc2a56ee93e7f23` |
+| [SHA256SUMS](https://github.com/pearljamx/league-assistant-cn/releases/download/v0.6.3/SHA256SUMS) | 199 | `efb4e1516a2afc8f881b0f9175d9e43db0f4358fc25ce908826d95870bb706e8` |
 
 ## v0.6.2 局内推荐、三选一提示与投降面板
 
