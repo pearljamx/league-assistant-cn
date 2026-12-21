@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { Swords, Zap } from "@lucide/vue";
 import { save, settings } from "../store";
 import ToggleSwitch from "../components/ToggleSwitch.vue";
+import FreeChestControl from "../components/FreeChestControl.vue";
 import ChampionListEditor from "../components/ChampionListEditor.vue";
 import type { AutoSelectSettings } from "../../../shared/types";
 
@@ -43,6 +44,7 @@ const toggles = [
 
 <template>
   <section class="automation-view">
+    <FreeChestControl />
     <section class="panel settings-panel">
       <div class="panel-heading">
         <div>

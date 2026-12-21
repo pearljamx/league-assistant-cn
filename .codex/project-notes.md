@@ -210,3 +210,10 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - 强化目录在 src/shared/companion-augments.ts。aramgg 按英雄榜单补全可用目录，T0 是合法值，缺榜单记录显示未分级。AramHex 保留 S～D。局中三选一共用 src/renderer/src/recognition-view.ts，按左中右显示同一来源的数据。
 - 识别服务优先读本地目录，网络补词不阻塞定位。设置 → 多窗口管理游戏内悬浮窗和投降面板，设置 → 海克斯识别管理自动检测及显示器。投票只在前台游戏画面中读取，不保存画面，无法确定的逐人投票用未观察到表示。
 - 已发布 [v0.6.2](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.2)，发布 ID 490020700，标签 87d3002，Windows CI 50627446083 通过。三个公开附件、210 个源码文件、700 个安装文件和 68 份许可文件比对通过。隔离 0.6.1 副本已下载校验至更新就绪，0.6.2 副本确认已是最新。未覆盖安装。详见 [验收记录](../docs/verification.md)。
+
+## 2026-12-22 v0.6.3 每日免费宝箱
+
+- 首页「每日宝箱」进入自动化页 `src/renderer/src/components/FreeChestControl.vue`。选区后由用户在独立腾讯官网窗口登录，关闭后先查资格。开关按游戏账号和平台分开保存，默认关闭。
+- `src/main/free-chest.ts` 主进程负责核对会话、北京时间日期、空闲阶段与去重。只接受当前主窗的有效页面版本。腾讯官网会话在 `src/main/store-session.ts` 的独立 Chromium 分区，退出登录清除分区数据，保留当日收据。不要读取网站凭证或复制游戏登录态。
+- `src/main/providers/chest-catalog.ts` 校验公开目录、商品和价格。`src/main/providers/tencent-store.ts` 对应个人限购、固定免费类型和奖励回执。商品 338943，活动 22565，小区编号参考腾讯的 [LOLZoneArea](https://lol.qq.com/client/lol_zone_area.js)。收到明确限购 0 次时只报次数已用尽。
+- 测试入口为 tests 下的 free-chest、chest-catalog、tencent-store、store-session 与 `npm run test:appearance`。开发验证仅使用匿名读取、独立空白分区和模拟回执。

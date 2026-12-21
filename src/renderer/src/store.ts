@@ -185,6 +185,13 @@ export const encounterRevision = ref(0);
 export function acceptState(value: ConnectionState) {
   const previous = state.value;
   state.value = value;
+  if (
+    previous.freeChest?.status === "submitting" &&
+    value.freeChest?.status === "claimed" &&
+    previous.summoner?.puuid === value.summoner?.puuid &&
+    previous.platform === value.platform
+  )
+    notify(`免费宝箱已领取，获得 ${value.freeChest.essence} 蓝色精萃`);
   // 换账号或大区后，其他玩家标签属于旧会话，全部关闭。
   if (
     previous.summoner?.puuid !== value.summoner?.puuid ||

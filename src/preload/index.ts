@@ -10,6 +10,7 @@ const subscribe = (event: string, callback: (value: any) => void) => {
 };
 const api: AssistantApi = {
   getState: () => invoke("state"),
+  freeChest: (command, view) => invoke("free-chest", { command, view }),
   getSettings: () => invoke("settings"),
   saveSettings: (patch) => invoke("settings-save", patch),
   getCatalog: () => invoke("catalog"),

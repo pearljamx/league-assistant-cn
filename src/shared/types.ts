@@ -45,6 +45,7 @@ export interface RankedEntry {
   lp: number;
 }
 export interface ConnectionState {
+  freeChest?: import("./free-chest").ChestState;
   status: "searching" | "connected" | "disconnected" | "error";
   message: string;
   phase: Phase;
@@ -586,6 +587,10 @@ export interface StatsQuery {
 }
 export interface AssistantApi {
   getState(): Promise<Result<ConnectionState>>;
+  freeChest(
+    command: import("./free-chest").ChestCommand,
+    view: number,
+  ): Promise<Result<void>>;
   getSettings(): Promise<Result<Settings>>;
   saveSettings(patch: Partial<Settings>): Promise<Result<Settings>>;
   getCatalog(): Promise<Result<Catalog>>;

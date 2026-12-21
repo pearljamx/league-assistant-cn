@@ -25,6 +25,9 @@ import { LiveGameProvider } from "./providers/live-game";
 import { SkillRatingProvider, normalizeRatingRiotId } from "./providers/rating";
 import { RuneService } from "./runes";
 import { RecognitionService } from "./recognition";
+import { FreeChest } from "./free-chest";
+import { TencentStore } from "./providers/tencent-store";
+import { StoreSession } from "./store-session";
 import { AppError, safeError } from "./errors";
 import {
   CompanionController,
@@ -152,6 +155,7 @@ const ownedWindows = () =>
       Boolean(window && !window.isDestroyed()),
   );
 let client: Client, recognition: RecognitionService;
+let freeChest: FreeChest | undefined;
 // 改名为 PEARLJAM HEX 后仍沿用原用户目录，保留设置、玩家标记与缓存；
 // 显式传入 --user-data-dir（隔离测试）时以其为准。
 if (!app.commandLine.hasSwitch("user-data-dir"))
@@ -264,6 +268,16 @@ else {
         process.resourcesPath,
         app.isPackaged,
       );
+      const currentState = () => ({
+        ...client.state,
+        freeChest: freeChest?.state,
+      });
+      const store = new TencentStore(
+        new StoreSession(join(root, "resources/icon.png")),
+      );
+      freeChest = new FreeChest(client, storage, store, () =>
+        broadcast("assistant:state", currentState()),
+      );
       const query = z.object({
         mode: z.enum(["rift", "aram", "hex"]),
         band: z.enum(["all", "casual", "mid", "high"]),
@@ -362,7 +376,28 @@ else {
           },
         );
       }
-      handle("state", () => client.state);
+      handle("state", currentState);
+      handle(
+        "free-chest",
+        (input, sender) => {
+          const { command, view } = z
+            .object({ command: z.unknown(), view: z.number().int().positive() })
+            .strict()
+            .parse(input);
+          if (
+            !mainWindow ||
+            mainWindow.isDestroyed() ||
+            sender !== mainWindow.webContents.id ||
+            freeChest?.state?.view !== view
+          )
+            throw new AppError(
+              "宝箱状态有变化，请核对当前账号和大区。",
+              "STALE_CHEST",
+            );
+          return freeChest.command(command);
+        },
+        true,
+      );
       handle("settings", () => storage.getSettings());
       handle("settings-save", async (patch) => {
         const parsed = settingsPatch.parse(patch);
@@ -1086,10 +1121,10 @@ else {
           },
         },
       );
-      const broadcast = (event: string, data: unknown) => {
+      function broadcast(event: string, data: unknown) {
         for (const window of ownedWindows())
           window.webContents.send(event, data);
-      };
+      }
       // 函数声明会提升：小窗 ready-to-show 可能早于这里执行。
       function companionWindow(role: CompanionRole) {
         return role === "picker" ? pickerWindow : infoWindow;
@@ -1284,7 +1319,8 @@ else {
           previous.followingClient !== selected.followingClient
         )
           broadcast("assistant:companion", selected);
-        broadcast("assistant:state", state);
+        freeChest?.update();
+        broadcast("assistant:state", { ...state, freeChest: freeChest?.state });
         broadcast("assistant:selection", client.selection);
         updateOverlay();
         updateCompanionWindows();
@@ -1325,6 +1361,7 @@ app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => {
   quitting = true;
   tray?.destroy();
+  freeChest?.stop();
   client?.stop();
   recognition?.stop();
   globalShortcut.unregisterAll();

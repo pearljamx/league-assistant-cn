@@ -173,10 +173,82 @@ try {
   await expect(toggle("自动匹配")).toHaveAttribute("aria-checked", "false");
   await toggle("结算后自动回到房间").click();
   await button("首页").click();
-  await expect(toggle("结算后自动回房")).toHaveAttribute("aria-checked", "false");
-  report.checks.push("首页回房与自动化开关联动，跳过赞誉无需再开启，未改变自动匹配");
-  await page.evaluate(() => window.rendererFixture.state({ phase: "Lobby" }));
+  await expect(toggle("结算后自动回房")).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  report.checks.push(
+    "首页回房与自动化开关联动，跳过赞誉无需再开启，未改变自动匹配",
+  );
+  await page.evaluate(() =>
+    window.rendererFixture.state({
+      phase: "Lobby",
+      freeChest: { status: "idle", area: null, enabled: false },
+    }),
+  );
   await expect(button("查看我的战绩")).toBeVisible();
+  await button("每日宝箱").click();
+  const chest = toggle("自动领取免费宝箱");
+  await expect(chest).toBeDisabled();
+  await expect(button("登录官网")).toBeDisabled();
+  await page.getByLabel("宝箱领取大区").selectOption("1");
+  await page.evaluate(() =>
+    window.rendererFixture.state({ message: "空闲大厅" }),
+  );
+  await expect(button("登录官网")).toBeEnabled();
+  await snap("chest-login");
+  await resize(1040, 700);
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await expect.poll(color).not.toBe(light);
+  const chestFits = () =>
+    page
+      .locator(".chest-panel")
+      .evaluate((panel) =>
+        [
+          panel,
+          ...panel.querySelectorAll(".chest-info,.chest-actions,.chest-notice"),
+        ].every(
+          (el) =>
+            el.clientWidth >= el.scrollWidth - 1 &&
+            el.getBoundingClientRect().right <= innerWidth,
+        ),
+      );
+  expect(await chestFits()).toBe(true);
+  await snap("chest-compact-dark");
+  await button("登录官网").click();
+  await expect(chest).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".chest-panel")).toContainText("今日可领取 1 次");
+  await chest.click();
+  await expect(chest).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".chest-panel")).toContainText(
+    "今日已领取 40 蓝色精萃",
+  );
+  expect(await chestFits()).toBe(true);
+  await snap("chest-claimed");
+  await chest.click();
+  await button("退出登录").click();
+  await button("确认退出").click();
+  await expect(button("登录官网")).toBeDisabled();
+  await page.evaluate(() =>
+    window.rendererFixture.state({
+      freeChest: { status: "pending", area: 14, enabled: true },
+    }),
+  );
+  await expect(page.locator(".chest-panel")).toContainText("不会重复提交");
+  await expect(button("重新检查并领取")).toHaveCount(0);
+  expect(await chestFits()).toBe(true);
+  await button("核对剩余次数").click();
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await resize(1380, 900);
+  await expect(page.locator(".chest-panel")).toContainText("不会重复提交");
+  await page.evaluate(() =>
+    window.rendererFixture.state({ freeChest: undefined }),
+  );
+  await expect(chest).toBeDisabled();
+  report.checks.push(
+    "宝箱只通过隔离模拟服务验证选区、登录、开关、回执和退出，未知回执不重试",
+  );
+  await button("首页").click();
   await page.evaluate((s) => window.rendererFixture.state(s), initial);
   await button("查看实时对局").click();
   await expect(page.locator(".live-card").first()).toBeVisible();

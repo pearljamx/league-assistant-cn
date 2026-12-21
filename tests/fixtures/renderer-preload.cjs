@@ -299,6 +299,20 @@ const source = (band) => ({
 });
 const api = {
   getState: () => ok(state),
+  freeChest: (command) => {
+    if (command.action === "login")
+      state.freeChest = { status: "ready", area: command.area, enabled: false };
+    if (command.action === "enable") {
+      state.freeChest.enabled = command.enabled;
+      if (command.enabled) Object.assign(state.freeChest, { status: "claimed", essence: 40 });
+    }
+    if (command.action === "refresh" && state.freeChest.status !== "pending")
+      state.freeChest.status = "ready";
+    if (command.action === "unlink")
+      state.freeChest = { status: "idle", area: null, enabled: false };
+    emit("state", state);
+    return ok();
+  },
   getSettings: () => ok(settings),
   saveSettings: (patch) => {
     Object.assign(settings, patch);

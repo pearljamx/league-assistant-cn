@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ChevronRight,
   CircleCheck,
+  Gift,
   LayoutPanelLeft,
   PanelsTopLeft,
   ScanLine,
@@ -164,6 +165,17 @@ const links = [
     <section aria-labelledby="quick-controls">
       <div class="home-heading">
         <h2 id="quick-controls">快捷控制</h2>
+        <button
+          v-if="state.freeChest"
+          class="text-button chest-shortcut"
+          @click="page = 'automation'"
+        >
+          <Gift :size="15" />{{
+            state.freeChest.status === "claimed"
+              ? "已领 " + state.freeChest.essence + " 蓝色精萃"
+              : "每日宝箱"
+          }}
+        </button>
         <button class="text-button" @click="page = 'automation'">
           自动化设置<ChevronRight :size="15" />
         </button>
@@ -309,6 +321,13 @@ const links = [
 }
 .home-heading .text-button {
   gap: 3px;
+}
+.home-heading .chest-shortcut {
+  margin-left: auto;
+  padding-right: 14px;
+  margin-right: 14px;
+  border-right: 1px solid var(--line-strong);
+  gap: 5px;
 }
 .home-controls {
   display: grid;

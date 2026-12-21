@@ -8,6 +8,7 @@ export interface HttpOptions {
   body?: unknown;
   timeout?: number;
   loopback?: boolean;
+  anonymous?: boolean;
 }
 let publicFetcher: typeof fetch | null = null;
 export function setPublicFetcher(fetcher: typeof fetch) {
@@ -49,6 +50,9 @@ export function bytesRequest(
           headers: { Accept: "application/json", ...options.headers },
           body,
           redirect: "error",
+          ...(options.anonymous
+            ? { credentials: "omit" as const, cache: "no-store" as const }
+            : {}),
           signal: AbortSignal.timeout(options.timeout ?? 15000),
         });
         if (!response.ok)

@@ -30,6 +30,7 @@
 - Hexdata 直连等待正式接入资料；其 match-report 接口对脚本返回 403 web_lookup_only，不得借登录态、Cookie 或页面注入代查。只提供官方查询窗（复制游戏 ID）、只读记录用户在该窗口自己查询得到的 match-report 结果（标注“官网查询”与日期，不发起/重放请求、不读 Cookie 或令牌）与本机手动记录，不用其他来源的分数替代。
 - 自动匹配/结算自动回房默认关闭；自动匹配只在本人为房主的大厅、条件满足（可开始、人数≥autoMatchMinMembers、autoMatchWaitInvites 时无未回应邀请）后倒计时，不满足就等待并在 Mini 窗显示原因（回房后房间未就绪也不放弃本轮），每轮只真正发起一次；取消匹配或拒绝确认回到大厅不自动再排。Mini 窗可直接改接受/匹配秒数与最少人数。狂暴切换仅大乱斗备选席、用户开启，约 0.1 秒一换（每轮一次会话读取 + 一次交换），离开选人/断线/换号即停，连续 5 秒无成功自动停止。
 - `src/main/post-game.ts` 统一处理结算。自动回房与独立跳过赞誉均默认关闭，自动回房已包含跳过。新版只结束未选人的空选票，旧版只提交带 gameId 的 OPT_OUT，绝不替用户点赞或确认已选择的玩家。只在确认 Lobby 后显示回房成功，自动匹配按原开关与房间条件独立执行。用 `tests/post-game.test.ts` 验证，不在真实客户端测试写入。
+- 每日免费宝箱默认关闭。仅用 `src/main/store-session.ts` 中用户单独登录的官网分区，按选定小区领取。禁止读取其他会话的凭证、模拟鼠标或切换前台。主进程 `free-chest.ts` 在空闲大厅检查，限定 338943、免费类型、数量 1，提交前记账，回执不明不重试。禁止在真实商城测试写入。改动运行 `npm test`、`npm run build` 和 `npm run test:appearance`。
 - 实时卡片点头像进玩家标签，点战绩行按原始对局编号打开 LiveMatchDialog。复用 MatchCard，核对所选玩家与场次，同局记录还须包含本人。改动后运行 `npm run build`、`npm run test:live` 与 `npm run test:history`。
 - 选人发战绩只发到 championSelect 会话（本队可见）、用户点击才发。对局中只复制，不模拟键盘发游戏内聊天。
 - 大乱斗平衡调整来自 League of Legends Wiki Module:ChampionData（CC BY-SA 3.0，需署名），12 小时缓存，解析少于 100 英雄拒绝使用。

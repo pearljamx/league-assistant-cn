@@ -41,6 +41,7 @@ const settings: Settings = {
 };
 const preview: AssistantApi = {
   getState: async () => ({ ok: true, data: state }),
+  freeChest: unavailable,
   getSettings: async () => ({ ok: true, data: settings }),
   // 浏览器预览只允许在当前页面预览配色，所有游戏操作仍需桌面版。
   saveSettings: async (patch) => {
