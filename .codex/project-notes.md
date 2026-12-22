@@ -218,3 +218,10 @@ GitHub Windows CI 40789468031 已 success，冷环境完整执行 Node/Python �
 - `src/main/providers/chest-catalog.ts` 校验公开目录、商品和价格。`src/main/providers/tencent-store.ts` 对应个人限购、固定免费类型和奖励回执。商品 338943，活动 22565，小区编号参考腾讯的 [LOLZoneArea](https://lol.qq.com/client/lol_zone_area.js)。收到明确限购 0 次时只报次数已用尽。
 - 测试入口为 tests 下的 free-chest、chest-catalog、tencent-store、store-session 与 `npm run test:appearance`。开发验证仅使用匿名读取、独立空白分区和模拟回执。
 - 已发布 [v0.6.3](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.3)，发布 ID 491628752，标签 07104f7，Windows CI 50864698105 通过。三份附件、220 个源码文件、700 个安装文件与 68 份许可文件已核对。0.6.2 隔离副本下载并校验 0.6.3，0.6.3 副本识别为最新，未覆盖安装。见[验收记录](../docs/verification.md)。
+
+- 经用户授权，用已核验的 Setup 完成 0.6.2 → 0.6.3 原位更新。安装前确认当前用户注册位置与运行路径一致，备份设置和快捷方式，正常退出。更新前后各 700 个程序文件比对一致，设置摘要和开始菜单目标未变，重启和 OCR 通过。
+
+## 2026-12-22 v0.6.4 登录入口与资格检查
+
+- 登录窗只对官网首页和道聚城英雄联盟首页自适应缩放。两者使用同一账号的专属分区，网店登录由用户选择。关闭登录窗口和 `check` 只读核验，`check` 在领取开关打开时拒绝执行；`refresh` 仍按开关及回执状态处理。
+- 验证要区分登录入口可见、用户完成登录、商城确认资格和实际领取。不能根据用户登录成功直接推定剩余次数。

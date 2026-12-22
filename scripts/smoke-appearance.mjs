@@ -189,6 +189,7 @@ try {
   await expect(button("查看我的战绩")).toBeVisible();
   await button("每日宝箱").click();
   const chest = toggle("自动领取免费宝箱");
+  await expect(page.locator(".chest-panel")).toContainText("右上角的「登录」");
   await expect(chest).toBeDisabled();
   await expect(button("登录官网")).toBeDisabled();
   await page.getByLabel("宝箱领取大区").selectOption("1");
@@ -215,6 +216,44 @@ try {
       );
   expect(await chestFits()).toBe(true);
   await snap("chest-compact-dark");
+  await page.evaluate(() =>
+    window.rendererFixture.state({
+      freeChest: { status: "opening", area: 1, enabled: false },
+    }),
+  );
+  await expect(page.locator(".chest-panel")).toContainText(
+    "「欢迎」后的「登录」",
+  );
+  await expect(chest).toBeDisabled();
+  expect(await chestFits()).toBe(true);
+  await page.evaluate(() =>
+    window.rendererFixture.state({
+      freeChest: { status: "login", area: 1, enabled: false },
+    }),
+  );
+  await expect(button("登录道聚城")).toBeVisible();
+  await expect(button("重登官网")).toBeVisible();
+  await expect(button("只检查资格")).toBeEnabled();
+  await expect(chest).toBeDisabled();
+  expect(await chestFits()).toBe(true);
+  await snap("chest-login-unconfirmed");
+  await button("只检查资格").click();
+  await expect(chest).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".chest-panel")).toContainText("今日可领取 1 次");
+  await page.evaluate(() =>
+    window.rendererFixture.state({
+      freeChest: { status: "linked", area: 1, enabled: false },
+    }),
+  );
+  await button("登录道聚城").click();
+  await expect(chest).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".chest-panel")).toContainText("今日可领取 1 次");
+  await page.evaluate(() =>
+    window.rendererFixture.state({
+      freeChest: { status: "idle", area: null, enabled: false },
+    }),
+  );
+  await page.getByLabel("宝箱领取大区").selectOption("1");
   await button("登录官网").click();
   await expect(chest).toHaveAttribute("aria-checked", "false");
   await expect(page.locator(".chest-panel")).toContainText("今日可领取 1 次");
@@ -224,6 +263,7 @@ try {
     "今日已领取 40 蓝色精萃",
   );
   expect(await chestFits()).toBe(true);
+  await expect(button("只检查资格")).toHaveCount(0);
   await snap("chest-claimed");
   await chest.click();
   await button("退出登录").click();
@@ -246,7 +286,7 @@ try {
   );
   await expect(chest).toBeDisabled();
   report.checks.push(
-    "宝箱只通过隔离模拟服务验证选区、登录、开关、回执和退出，未知回执不重试",
+    "宝箱用隔离服务验证选区、官网与道聚城入口、只检查资格、开关、回执和退出，未知回执不重试",
   );
   await button("首页").click();
   await page.evaluate((s) => window.rendererFixture.state(s), initial);

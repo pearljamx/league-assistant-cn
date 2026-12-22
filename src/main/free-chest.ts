@@ -8,7 +8,14 @@ import { AppError } from "./errors";
 
 const areaId = z.number().int().refine(validChestArea);
 const command = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("login"), area: areaId }).strict(),
+  z
+    .object({
+      action: z.literal("login"),
+      area: areaId,
+      site: z.enum(["league", "shop"]).optional(),
+    })
+    .strict(),
+  z.object({ action: z.literal("check") }).strict(),
   z.object({ action: z.literal("enable"), enabled: z.boolean() }).strict(),
   z.object({ action: z.literal("refresh") }).strict(),
   z.object({ action: z.literal("unlink") }).strict(),
@@ -178,6 +185,8 @@ export class FreeChest {
       (current.status === "checking" && !disable)
     )
       throw new AppError("正在处理宝箱，请稍候。", "CHEST_BUSY");
+    if (cmd.action === "check" && current.enabled)
+      throw new AppError("请先关闭自动领取，再单独检查资格。", "CHEST_ENABLED");
     if ((cmd.action === "login" || cmd.action === "unlink") && current.enabled)
       throw new AppError("更换登录前请先关闭自动领取。", "CHEST_ENABLED");
     if (
@@ -208,9 +217,12 @@ export class FreeChest {
         await this.write(linkKey(ctx.profile), link);
         if (!this.valid(ctx, rev)) return;
         this.show("opening", link);
-        await this.store.login(ctx.profile);
+        await this.store.login(ctx.profile, cmd.site);
         if (!this.valid(ctx, rev)) return;
-        // Even on a day with a cached receipt the new website sign-in must be verified.
+      }
+      if (cmd.action === "login" || cmd.action === "check") {
+        // Both actions are read-only, even with a cached receipt or a stale UI.
+        // A previous receipt cannot prove that the current website session works.
         if (await this.consumed(ctx, rev, link)) {
           if (!this.valid(ctx, rev)) return;
           const receipt = this.state;
@@ -225,6 +237,8 @@ export class FreeChest {
             receipt?.essence,
           );
         }
+        if (!this.valid(ctx, rev)) return;
+        return await this.inspect(ctx, rev, { area, enabled: false });
       }
       if (cmd.action === "enable") {
         link.enabled = cmd.enabled;
@@ -253,10 +267,7 @@ export class FreeChest {
         } else this.show("pending", link);
         return;
       }
-      if (
-        !this.valid(ctx, rev) ||
-        (cmd.action !== "login" && (await this.consumed(ctx, rev, link)))
-      )
+      if (!this.valid(ctx, rev) || (await this.consumed(ctx, rev, link)))
         return;
       await this.inspect(ctx, rev, link);
     } catch {

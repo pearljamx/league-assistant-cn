@@ -10,6 +10,7 @@ const enable = { action: "enable", enabled: true };
 const disable = { action: "enable", enabled: false };
 const login = { action: "login", area: 1 };
 const refresh = { action: "refresh" };
+const check = { action: "check" };
 const unlink = { action: "unlink" };
 const version = "a".repeat(32);
 const proof = () => ({ serverTime: Date.now(), version });
@@ -126,6 +127,8 @@ describe("每日免费宝箱的授权与去重", () => {
       { action: "claim" },
       { ...login, area: 999 },
       { ...login, paytype: 1 },
+      { ...login, site: "https://example.org" },
+      { ...check, enabled: true },
       { ...login, area: "1" },
       { ...enable, goods: 2 },
     ])
@@ -168,6 +171,70 @@ describe("每日免费宝箱的授权与去重", () => {
     await expect(chest.command(login)).rejects.toMatchObject({
       code: "CHEST_ENABLED",
     });
+  });
+
+  it("只检查资格不需要重登，先前的未登录和重启后的会话都能复查", async () => {
+    const { chest, store, setup, create } = fixture();
+    store.check.mockResolvedValueOnce("login");
+    await setup();
+    expect(chest.state?.status).toBe("login");
+    await chest.command(check);
+    expect(chest.state).toMatchObject({ status: "ready", enabled: false });
+    chest.stop();
+    const next = create();
+    next.update();
+    await settle();
+    expect(next.state?.status).toBe("linked");
+    await next.command(check);
+    expect(next.state).toMatchObject({ status: "ready", enabled: false });
+    expect(store.check).toHaveBeenCalledTimes(3);
+    expect(store.login).toHaveBeenCalledOnce();
+    expect(store.claim).not.toHaveBeenCalled();
+  });
+
+  it("道聚城由用户选择，只检查时不能越区或在开关打开时进入提交路径", async () => {
+    const { chest, store } = fixture();
+    chest.update();
+    await settle();
+    await expect(chest.command(check)).rejects.toMatchObject({
+      code: "CHEST_LOGIN",
+    });
+    await chest.command({ ...login, site: "shop" });
+    expect(store.login).toHaveBeenCalledWith(expect.any(String), "shop");
+    await expect(
+      chest.command({ ...login, area: 2, site: "shop" }),
+    ).rejects.toMatchObject({ code: "CHEST_AREA" });
+    store.check.mockResolvedValueOnce("sold");
+    await chest.command(check);
+    await chest.command(enable);
+    await expect(chest.command(check)).rejects.toMatchObject({
+      code: "CHEST_ENABLED",
+    });
+    expect(store.claim).not.toHaveBeenCalled();
+  });
+
+  it("有已用完记录也要重新核验商城登录，检查中换号不能回写旧结果", async () => {
+    const { chest, store, setup, state } = fixture();
+    store.check.mockResolvedValueOnce("sold");
+    await setup();
+    store.check.mockResolvedValueOnce("login");
+    await chest.command(check);
+    expect(chest.state).toMatchObject({ status: "login", enabled: false });
+    let resolve!: (result: Eligibility) => void;
+    store.check.mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    const waiting = chest.command(check);
+    await settle();
+    state.summoner!.puuid = "changed";
+    chest.update();
+    await settle();
+    resolve("ready");
+    await waiting;
+    expect(chest.state).toMatchObject({ status: "idle", area: null });
+    expect(store.claim).not.toHaveBeenCalled();
   });
 
   it("登录失效、今日限购和未知剩余次数都不提交", async () => {

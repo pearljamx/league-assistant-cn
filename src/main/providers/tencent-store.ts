@@ -1,8 +1,8 @@
-import { validChestArea } from "../../shared/free-chest";
+import { validChestArea, type ChestLoginSite } from "../../shared/free-chest";
 import { ChestCatalog } from "./chest-catalog";
 
 export interface StoreSessionApi {
-  login(profile: string): Promise<void>;
+  login(profile: string, site?: ChestLoginSite): Promise<void>;
   close(): void;
   forget(profile: string): Promise<void>;
   request(profile: string, url: string): Promise<unknown>;
@@ -98,8 +98,8 @@ export class TencentStore {
   close() {
     this.account.close();
   }
-  login(profile: string) {
-    return this.account.login(profile);
+  login(profile: string, site?: ChestLoginSite) {
+    return this.account.login(profile, site);
   }
   forget(profile: string) {
     return this.account.forget(profile);

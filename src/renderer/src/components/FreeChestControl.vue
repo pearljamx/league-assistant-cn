@@ -16,6 +16,7 @@ const selected = ref<number | null>(null);
 const area = computed(() => chest.value?.area ?? selected.value);
 const busy = ref(false);
 const removing = ref(false);
+const openingShop = ref(false);
 watch(
   [
     () => state.value.platform,
@@ -34,12 +35,14 @@ const message = computed(() => {
   const info = chest.value;
   if (!info) return "登录国服后，在大厅空闲时设置。排队和对局期间暂停。";
   const detail: Record<ChestState["status"], string> = {
-    idle: "选好大区，登录英雄联盟官网。关闭登录窗口后先检查资格。",
-    opening: "请在腾讯官网完成登录，关闭窗口后检查资格。",
+    idle: "核对大区后打开官网，点页面右上角的「登录」。",
+    opening: openingShop.value
+      ? "点道聚城左侧的「立即登录」，确认账号后关闭窗口。无需购买商品。"
+      : "点官网右上角「欢迎」后的「登录」。登录成功后关闭官网窗口，助手会检查资格。",
     login: info.enabled
-      ? "官网登录已失效。关闭开关后重新登录。"
-      : "尚未登录或登录已失效，请重新登录官网。",
-    linked: "检查今日资格后，即可开启自动领取。",
+      ? "商城未确认登录。请先关闭自动领取，再检查资格。"
+      : "商城未确认登录，可重查资格或登录道聚城。",
+    linked: "已保存大区。检查今日资格，不会自动领取。",
     checking: "正在核对剩余次数和商城价格…",
     ready: "今日可领取 1 次。开启后立即领取，之后每天自动检查。",
     submitting: "已提交免费领取，正在等待腾讯商城回执…",
@@ -61,8 +64,11 @@ const canEnable = computed(
   () =>
     chest.value && ["ready", "claimed", "sold"].includes(chest.value.status),
 );
-const needsLogin = computed(
-  () => !chest.value?.area || chest.value.status === "login",
+const showSignIn = computed(
+  () =>
+    !chest.value?.enabled &&
+    (!chest.value?.area ||
+      ["login", "linked", "error"].includes(chest.value.status)),
 );
 const complete = computed(() => chest.value?.status === "claimed");
 const warning = computed(() =>
@@ -73,6 +79,7 @@ const warning = computed(() =>
 async function send(command: ChestCommand) {
   if (busy.value && !(command.action === "enable" && !command.enabled)) return;
   busy.value = true;
+  if (command.action === "login") openingShop.value = command.site === "shop";
   removing.value = false;
   try {
     if (chest.value) await unwrap(api.freeChest(command, chest.value.view));
@@ -115,15 +122,15 @@ async function send(command: ChestCommand) {
         chestAreas.find(([id]) => id === chest?.area)?.[1]
       }}</strong>
       <button
-        v-if="needsLogin && !chest.enabled"
-        class="button soft-accent"
+        v-if="showSignIn"
+        :class="['button', chest.area ? 'secondary' : 'soft-accent']"
         :disabled="busy || frozen || !area"
         @click="area && send({ action: 'login', area })"
       >
-        {{ chest.area ? "重新登录" : "登录官网" }}
+        {{ chest.area ? "重登官网" : "登录官网" }}
       </button>
       <button
-        v-else-if="chest.status === 'pending'"
+        v-if="chest.status === 'pending'"
         class="button secondary"
         :disabled="busy"
         @click="send({ action: 'refresh' })"
@@ -132,15 +139,18 @@ async function send(command: ChestCommand) {
       </button>
       <button
         v-else-if="
-          !needsLogin &&
+          chest.area &&
+          !(chest.enabled && chest.status === 'login') &&
           !['claimed', 'sold', 'submitting', 'opening'].includes(chest.status)
         "
-        class="button secondary"
+        :class="['button', showSignIn ? 'soft-accent' : 'secondary']"
         :disabled="busy || frozen"
-        @click="send({ action: 'refresh' })"
+        @click="
+          send(chest.enabled ? { action: 'refresh' } : { action: 'check' })
+        "
       >
         <RotateCw :size="14" />{{
-          chest.enabled ? "重新检查并领取" : "检查资格"
+          chest.enabled ? "重新检查并领取" : "只检查资格"
         }}
       </button>
       <ToggleSwitch
@@ -167,8 +177,16 @@ async function send(command: ChestCommand) {
       </template>
       <template v-else>
         <span
-          >仅领取官网所登录账号在所选大区的每日蓝色精萃。官网登录独立保存在本机，不占用鼠标。</span
+          >仅领取登录账号在所选大区的每日蓝色精萃。登录状态独立保存在本机，不占用鼠标。</span
         >
+        <button
+          v-if="showSignIn && chest.area"
+          class="text-button"
+          :disabled="busy || frozen"
+          @click="area && send({ action: 'login', area, site: 'shop' })"
+        >
+          登录道聚城
+        </button>
         <button
           v-if="chest.area && !chest.enabled && !frozen"
           class="text-button"
@@ -239,6 +257,9 @@ async function send(command: ChestCommand) {
   font-size: 12px;
   padding: 0;
   white-space: nowrap;
+}
+.chest-actions {
+  flex-wrap: wrap;
 }
 .chest-actions strong {
   font-size: 13px;

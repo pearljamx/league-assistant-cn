@@ -1,7 +1,13 @@
-import { BrowserWindow, session, type Session } from "electron";
+import { BrowserWindow, screen, session, type Session } from "electron";
 import type { StoreSessionApi } from "./providers/tencent-store";
+import type { ChestLoginSite } from "../shared/free-chest";
 
-const loginPage = "https://lol.qq.com/main.shtml";
+const loginPages = {
+  league: "https://lol.qq.com/main.shtml",
+  shop: "https://daoju.qq.com/lol/",
+} satisfies Record<ChestLoginSite, string>;
+const isLandingPage = (url: URL) =>
+  Object.values(loginPages).includes(url.origin + url.pathname);
 const loginHosts = new Set([
   "xui.ptlogin2.qq.com",
   "ssl.ptlogin2.qq.com",
@@ -22,8 +28,7 @@ export function storeLoginPage(raw: string) {
       !url.port &&
       !url.username &&
       !url.password &&
-      ((url.hostname === "lol.qq.com" && url.pathname === "/main.shtml") ||
-        loginHosts.has(url.hostname))
+      (isLandingPage(url) || loginHosts.has(url.hostname))
     );
   } catch {
     return false;
@@ -65,15 +70,27 @@ export class StoreSession implements StoreSessionApi {
     await isolated.clearData();
   }
 
-  login(profile: string) {
+  login(profile: string, site: ChestLoginSite = "league") {
     this.close();
+    const owner = BrowserWindow.getFocusedWindow();
+    const display = owner
+      ? screen.getDisplayMatching(owner.getBounds())
+      : screen.getPrimaryDisplay();
+    const area = display.workArea;
+    const width = Math.min(1440, area.width);
+    const height = Math.min(860, area.height);
     const win = (this.window = new BrowserWindow({
-      title: "英雄联盟官网 · 登录后关闭此窗口以检查免费宝箱",
+      title:
+        site === "shop"
+          ? "英雄联盟道聚城 · 点左侧「立即登录」，成功后关闭此窗口检查宝箱资格"
+          : "英雄联盟官网 · 点右上角「登录」，登录成功后关闭此窗口检查宝箱资格",
       icon: this.icon,
-      width: 1140,
-      height: 790,
-      minWidth: 800,
-      minHeight: 540,
+      width,
+      height,
+      x: area.x + Math.floor((area.width - width) / 2),
+      y: area.y + Math.floor((area.height - height) / 2),
+      minWidth: Math.min(800, width),
+      minHeight: Math.min(540, height),
       backgroundColor: "#101921",
       autoHideMenuBar: true,
       webPreferences: {
@@ -86,6 +103,20 @@ export class StoreSession implements StoreSessionApi {
       },
     }));
     const contents = win.webContents;
+    // 官网导航最窄 1230 CSS px，「登录」在最右边。预留滚动条和缩放取整空间。
+    const fitHeader = () => {
+      if (win.isDestroyed() || contents.isDestroyed()) return;
+      const [contentWidth] = win.getContentSize();
+      if (!contentWidth) return;
+      const url = URL.parse(contents.getURL());
+      const zoom =
+        url && isLandingPage(url) ? Math.min(1, contentWidth / 1280) : 1;
+      if (Math.abs(contents.getZoomFactor() - zoom) > 0.0001)
+        contents.setZoomFactor(zoom);
+    };
+    contents.setZoomMode("isolated");
+    contents.on("dom-ready", fitHeader);
+    win.on("resize", fitHeader);
     win.on("page-title-updated", (event) => event.preventDefault());
     const guard = (event: { preventDefault(): void }, url: string) => {
       if (!storeLoginPage(url)) event.preventDefault();
@@ -101,7 +132,7 @@ export class StoreSession implements StoreSessionApi {
         if (this.window === win) this.window = undefined;
         resolve();
       });
-      void win.loadURL(loginPage).catch(() => {
+      void win.loadURL(loginPages[site]).catch(() => {
         if (win.isDestroyed()) return;
         reject(new Error("website unavailable"));
         win.destroy();

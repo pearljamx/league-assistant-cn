@@ -40,8 +40,10 @@ export function suggestedChestArea(platform: string | null) {
   return null;
 }
 
+export type ChestLoginSite = "league" | "shop";
 export type ChestCommand =
-  | { action: "login"; area: number }
+  | { action: "login"; area: number; site?: ChestLoginSite }
+  | { action: "check" }
   | { action: "enable"; enabled: boolean }
   | { action: "refresh" }
   | { action: "unlink" };
