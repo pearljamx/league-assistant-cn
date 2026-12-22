@@ -2,6 +2,24 @@
 
 2026-12-22 更新。只记录实际结果，实战验收单独列出。
 
+## v0.6.4 登录窗口与只读资格检查
+
+[公开预发布](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.4) · [版本提交 ad1cefd](https://github.com/pearljamx/league-assistant-cn/commit/ad1cefdec139436a12f7624a5617322ea3c3f3e9) · [Windows CI 50959169968](https://github.com/pearljamx/league-assistant-cn/actions/runs/50959169968)
+
+- 在独立空白 Electron 分区复现 0.6.3 的显示问题。1140 宽窗口中官网头部最小宽度为 1230 CSS px，登录链接从 x = 1188 开始，可用宽度只有 1112。最大化后可见。
+- 修复后在[英雄联盟官网](https://lol.qq.com/main.shtml)和[英雄联盟道聚城](https://daoju.qq.com/lol/)核对登录链接的可见边界和中心点命中元素。覆盖 100%、125%、150% 和 200% 缩放，每个页面从启动到多次调整尺寸共 9 次检查。没有点击或提交登录。
+- 断网模拟了官网登录未通过、重查、道聚城入口、只读资格检查、启用、模拟回执、重启去重和退出。回环服务测试中，关闭窗口前后的 4 种模拟会话都可被原分区识别，另一分区不可用。真实登录的有效性取决于腾讯商城。
+- 本地 `npm test` 32 个文件共 268 项、`npm run ocr:test` 29 项、类型检查、OCR 构建与 `npm run build:win` 均通过。外观、渲染、双窗、历史、实时、浮层、桌面、便携 8 组检查通过。Windows CI 的 20 个步骤均成功。
+- 提取的安装包中 700 个文件与构建目录完全一致，68 份许可文件与索引一致。OCR 自检通过。隔离的安装版验证关于页和更新器均为 0.6.4，无登录时开关关闭，过期页面请求被拒绝。
+- **没有向真实商城提交领取。** 登录窗口可用、个人剩余次数和蓝色精萃实际到账分开验收。
+- 预发布 ID `492184392`。公开下载的 3 个附件与本地构建和 GitHub 服务端摘要一致，220 个源码文件逐一匹配提交，仅两个 PowerShell 脚本按仓库声明转换换行。隔离的 0.6.3 副本下载校验通过，停在「重启并安装」，未执行安装。0.6.4 副本确认当前版本最新。
+
+| 公开附件 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| [PearljamHex-0.6.4-x64-Portable.exe](https://github.com/pearljamx/league-assistant-cn/releases/download/v0.6.4/PearljamHex-0.6.4-x64-Portable.exe) | 189925500 | `861c78933059913ec8226682cbed727445930ab8cba966f1a26fbe299f2410a4` |
+| [PearljamHex-0.6.4-x64-Setup.exe](https://github.com/pearljamx/league-assistant-cn/releases/download/v0.6.4/PearljamHex-0.6.4-x64-Setup.exe) | 208270915 | `6725dc01e11e898507c06e55186f94e48b08069217499c4c773a002bdae1d0a6` |
+| [SHA256SUMS](https://github.com/pearljamx/league-assistant-cn/releases/download/v0.6.4/SHA256SUMS) | 199 | `d4ba28063639fee19fb11cd0aa3814be2788dccdbc10f72c8df7091c08e1b38f` |
+
 ## v0.6.3 每日免费宝箱
 
 [公开预发布](https://github.com/pearljamx/league-assistant-cn/releases/tag/v0.6.3) · [版本提交 07104f7](https://github.com/pearljamx/league-assistant-cn/commit/07104f74942d07c2937ad7ed4055035c788e0b7e) · [Windows CI 50864698105](https://github.com/pearljamx/league-assistant-cn/actions/runs/50864698105)
